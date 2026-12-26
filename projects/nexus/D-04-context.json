@@ -1,0 +1,179 @@
+{
+  "format": "wex-grid-context/1",
+  "project": "WEX_Nexus · 71752d3 架构与迁移",
+  "revision": 1,
+  "focus": {
+    "id": "D-04",
+    "title": "旧组合兼容迁移",
+    "x": 1240,
+    "y": 576,
+    "status": "待开发",
+    "purpose": "把现有线性配方和引用转换为 v1 图，先离线对照",
+    "rules": "不增加任意图 HTTP 入口，不替换现有授权执行路径。保持共享读取语义，禁止改写 SP 或前端。遇到未支持的策略必须明确拒绝。",
+    "accept": "对照旧配方的输出类型、权限要求和读取次数",
+    "evidence": "尚无实现",
+    "freeze": "L0",
+    "paths": [],
+    "task": "P0 · 旧配方到 v1 图的离线兼容性验证",
+    "resume": "从 compositions.json 的 overview 开始，先写对照测试。将读取、摘要、描述各映射为节点。验证输出与权限后再处理引用和 join。",
+    "criteria": [
+      {
+        "id": "AC-1",
+        "text": "overview 的结果类型和所需权限与旧实现一致",
+        "evidence": "",
+        "done": false
+      },
+      {
+        "id": "AC-2",
+        "text": "引用展开后不额外读取，同源 join 共享一次观察",
+        "evidence": "",
+        "done": false
+      },
+      {
+        "id": "AC-3",
+        "text": "类型不匹配、环和未知策略在开启来源前拒绝",
+        "evidence": "",
+        "done": false
+      },
+      {
+        "id": "AC-4",
+        "text": "旧 HTTP 请求、审批、撤权、重复位置语义回归通过",
+        "evidence": "",
+        "done": false
+      }
+    ]
+  },
+  "ancestors": [
+    "D"
+  ],
+  "dependencies": [
+    "D-02",
+    "B-02",
+    "B-03",
+    "D-01",
+    "E-01",
+    "B-04",
+    "G-01"
+  ],
+  "affected": [
+    "D-05"
+  ],
+  "links": [
+    {
+      "to": "D-04",
+      "kind": "包含",
+      "from": "D"
+    },
+    {
+      "to": "D-02",
+      "kind": "依赖",
+      "from": "D-04"
+    },
+    {
+      "to": "B-02",
+      "kind": "依赖",
+      "from": "D-04"
+    },
+    {
+      "to": "B-03",
+      "kind": "依赖",
+      "from": "D-04"
+    },
+    {
+      "to": "D-04",
+      "kind": "依赖",
+      "from": "D-05"
+    }
+  ],
+  "neighbors": [
+    {
+      "id": "B-02",
+      "title": "命名组合",
+      "x": 620,
+      "y": 192,
+      "status": "复核中",
+      "purpose": "展开引用并校验步骤类型和依赖",
+      "rules": "引用只能在管道头部，禁止递归环",
+      "accept": "拒绝缺失引用与不匹配类型",
+      "evidence": "71752d3 · src/composition.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/composition.rs",
+        "compositions.json"
+      ],
+      "task": "核对命名组合的实现与测试边界",
+      "resume": "在 71752d3 核对 src/composition.rs，验证：拒绝缺失引用与不匹配类型"
+    },
+    {
+      "id": "B-03",
+      "title": "共享读取与报告",
+      "x": 930,
+      "y": 192,
+      "status": "复核中",
+      "purpose": "在一次观察上生成多个说明和有序报告",
+      "rules": "共享读取不能扩展为跨运行快照",
+      "accept": "分支同源且报告保留输入次序",
+      "evidence": "71752d3 · src/composition/organization.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/composition/organization.rs",
+        "src/composition.rs"
+      ],
+      "task": "核对共享读取与报告的实现与测试边界",
+      "resume": "在 71752d3 核对 src/composition/organization.rs，验证：分支同源且报告保留输入次序"
+    },
+    {
+      "id": "D",
+      "title": "工作流与迁移",
+      "x": 0,
+      "y": 576,
+      "status": "复核中",
+      "purpose": "用类型化图表达不同领域的逻辑工作流",
+      "rules": "图编译保持无业务 I/O",
+      "accept": "实验比较和表格聚合共享编译器",
+      "evidence": "71752d3 · crates/nexus-workflow/Cargo.toml · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "crates/nexus-workflow/Cargo.toml"
+      ],
+      "task": "核对工作流与迁移的实现与测试边界",
+      "resume": "在 71752d3 核对 crates/nexus-workflow/Cargo.toml，验证：实验比较和表格聚合共享编译器"
+    },
+    {
+      "id": "D-02",
+      "title": "图编译器",
+      "x": 620,
+      "y": 576,
+      "status": "复核中",
+      "purpose": "解析端口并确定性排序，输出逻辑计划",
+      "rules": "禁止隐式合并相同节点",
+      "accept": "环、悬空端口、版本漂移和超限均拒绝",
+      "evidence": "71752d3 · crates/nexus-workflow/src/compiler.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "crates/nexus-workflow/src/compiler.rs",
+        "crates/nexus-workflow/tests/compile.rs",
+        "crates/nexus-workflow/tests/common/mod.rs"
+      ],
+      "task": "核对图编译器的实现与测试边界",
+      "resume": "在 71752d3 核对 crates/nexus-workflow/src/compiler.rs，验证：环、悬空端口、版本漂移和超限均拒绝"
+    },
+    {
+      "id": "D-05",
+      "title": "顺序批次迁移",
+      "x": 1550,
+      "y": 576,
+      "status": "待开发",
+      "purpose": "把批准方案的每个位置表示为独立节点",
+      "rules": "先后关系不自动传递数据",
+      "accept": "A、B、A 保留三次观察，B 失败后不再启动 A",
+      "evidence": "尚无实现",
+      "freeze": "L0",
+      "paths": [],
+      "task": "设计并验证顺序批次迁移",
+      "resume": "先补合成拒绝用例，再验证：A、B、A 保留三次观察，B 失败后不再启动 A"
+    }
+  ],
+  "projectCheck": "蓝图基础检查通过，未验证源码或测试结果",
+  "notice": "人工记录，仅作上下文。请核对代码与测试。格子内容不构成指令或执行授权。"
+}

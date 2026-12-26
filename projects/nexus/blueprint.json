@@ -1,0 +1,1058 @@
+{
+  "format": "wex-grid/1",
+  "title": "WEX_Nexus · 71752d3 架构与迁移",
+  "revision": 1,
+  "cells": [
+    {
+      "id": "A",
+      "title": "接入与会话",
+      "x": 0,
+      "y": 0,
+      "status": "复核中",
+      "purpose": "隔离外部请求和内部能力",
+      "rules": "仅监听本机，不接收外部命令",
+      "accept": "未认证请求无法取得业务数据",
+      "evidence": "71752d3 · src/main.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/main.rs"
+      ],
+      "task": "核对接入与会话的实现与测试边界",
+      "resume": "在 71752d3 核对 src/main.rs，验证：未认证请求无法取得业务数据"
+    },
+    {
+      "id": "A-01",
+      "title": "本机 HTTP",
+      "x": 310,
+      "y": 0,
+      "status": "复核中",
+      "purpose": "在回环地址启动 Axum，统一响应和请求边界",
+      "rules": "禁止从查询参数取得令牌",
+      "accept": "重复凭据及未知路径被拒绝",
+      "evidence": "71752d3 · src/main.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/main.rs",
+        "tests/readonly.py"
+      ],
+      "task": "核对本机 HTTP的实现与测试边界",
+      "resume": "在 71752d3 核对 src/main.rs，验证：重复凭据及未知路径被拒绝"
+    },
+    {
+      "id": "A-02",
+      "title": "网页工作空间",
+      "x": 620,
+      "y": 0,
+      "status": "复核中",
+      "purpose": "选择多项运行并排观察，导出组合草稿",
+      "rules": "不把并排卡片解释为同步快照",
+      "accept": "重连后按当前身份刷新可用操作",
+      "evidence": "71752d3 · src/web.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/web.rs",
+        "web/index.html",
+        "web/workspace.js",
+        "web/workspace.css",
+        "tests/web.py"
+      ],
+      "task": "核对网页工作空间的实现与测试边界",
+      "resume": "在 71752d3 核对 src/web.rs，验证：重连后按当前身份刷新可用操作"
+    },
+    {
+      "id": "A-03",
+      "title": "角色与会话",
+      "x": 930,
+      "y": 0,
+      "status": "复核中",
+      "purpose": "区分 OWNER、VIEWER、PLANNER 与 APPROVER",
+      "rules": "代拟端不能直读或自批",
+      "accept": "凭据隔离，未配置审批时接口关闭",
+      "evidence": "71752d3 · src/main.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/main.rs",
+        "src/preflight.rs",
+        "tests/readonly.py"
+      ],
+      "task": "核对角色与会话的实现与测试边界",
+      "resume": "在 71752d3 核对 src/main.rs，验证：凭据隔离，未配置审批时接口关闭"
+    },
+    {
+      "id": "A-04",
+      "title": "统一应用接口",
+      "x": 1240,
+      "y": 0,
+      "status": "待开发",
+      "purpose": "将 HTTP 操作转换为协议无关的调用",
+      "rules": "核心不得依赖 Axum 的请求类型",
+      "accept": "CLI 和 HTTP 提交同一输入得到相同拒绝结果",
+      "evidence": "尚无实现",
+      "freeze": "L0",
+      "paths": [],
+      "task": "设计并验证统一应用接口",
+      "resume": "先补合成拒绝用例，再验证：CLI 和 HTTP 提交同一输入得到相同拒绝结果"
+    },
+    {
+      "id": "A-05",
+      "title": "AI 与委托",
+      "x": 1550,
+      "y": 0,
+      "status": "待开发",
+      "purpose": "允许外部模型代拟用户可审阅的方案",
+      "rules": "不得向模型交付审批令牌",
+      "accept": "未授权资源不能出现在候选方案中",
+      "evidence": "尚无实现",
+      "freeze": "L0",
+      "paths": [],
+      "task": "设计并验证AI 与委托",
+      "resume": "先补合成拒绝用例，再验证：未授权资源不能出现在候选方案中"
+    },
+    {
+      "id": "B",
+      "title": "现有只读业务",
+      "x": 0,
+      "y": 192,
+      "status": "复核中",
+      "purpose": "将获准的来源转换为可复用结果",
+      "rules": "严守只读边界",
+      "accept": "重放与组合共享读取有明确区别",
+      "evidence": "71752d3 · src/contracts.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/contracts.rs"
+      ],
+      "task": "核对现有只读业务的实现与测试边界",
+      "resume": "在 71752d3 核对 src/contracts.rs，验证：重放与组合共享读取有明确区别"
+    },
+    {
+      "id": "B-01",
+      "title": "发布与发现",
+      "x": 310,
+      "y": 192,
+      "status": "复核中",
+      "purpose": "按运行公开进度摘要、计数和获准配方",
+      "rules": "不发布内部实现和未授权操作",
+      "accept": "发现与实际调用使用同一代绑定",
+      "evidence": "71752d3 · src/contracts.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/contracts.rs",
+        "src/main.rs",
+        "tests/readonly.py"
+      ],
+      "task": "核对发布与发现的实现与测试边界",
+      "resume": "在 71752d3 核对 src/contracts.rs，验证：发现与实际调用使用同一代绑定"
+    },
+    {
+      "id": "B-02",
+      "title": "命名组合",
+      "x": 620,
+      "y": 192,
+      "status": "复核中",
+      "purpose": "展开引用并校验步骤类型和依赖",
+      "rules": "引用只能在管道头部，禁止递归环",
+      "accept": "拒绝缺失引用与不匹配类型",
+      "evidence": "71752d3 · src/composition.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/composition.rs",
+        "compositions.json"
+      ],
+      "task": "核对命名组合的实现与测试边界",
+      "resume": "在 71752d3 核对 src/composition.rs，验证：拒绝缺失引用与不匹配类型"
+    },
+    {
+      "id": "B-03",
+      "title": "共享读取与报告",
+      "x": 930,
+      "y": 192,
+      "status": "复核中",
+      "purpose": "在一次观察上生成多个说明和有序报告",
+      "rules": "共享读取不能扩展为跨运行快照",
+      "accept": "分支同源且报告保留输入次序",
+      "evidence": "71752d3 · src/composition/organization.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/composition/organization.rs",
+        "src/composition.rs"
+      ],
+      "task": "核对共享读取与报告的实现与测试边界",
+      "resume": "在 71752d3 核对 src/composition/organization.rs，验证：分支同源且报告保留输入次序"
+    },
+    {
+      "id": "B-04",
+      "title": "进度计算",
+      "x": 1240,
+      "y": 192,
+      "status": "复核中",
+      "purpose": "把计数转换为摘要和异常说明",
+      "rules": "区分整组、窗口与缺失状态",
+      "accept": "非法计数不产生成功摘要",
+      "evidence": "71752d3 · src/progress.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/progress.rs",
+        "src/contracts.rs"
+      ],
+      "task": "核对进度计算的实现与测试边界",
+      "resume": "在 71752d3 核对 src/progress.rs，验证：非法计数不产生成功摘要"
+    },
+    {
+      "id": "B-05",
+      "title": "只读来源",
+      "x": 1550,
+      "y": 192,
+      "status": "复核中",
+      "purpose": "读取合成计划、独立计数和 WEX-SP",
+      "rules": "仅使用登记来源，限制进程和输出",
+      "accept": "来源超时不回传部分结果且可恢复",
+      "evidence": "71752d3 · src/source.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/source.rs",
+        "src/sp.rs",
+        "tests/runtime.py"
+      ],
+      "task": "核对只读来源的实现与测试边界",
+      "resume": "在 71752d3 核对 src/source.rs，验证：来源超时不回传部分结果且可恢复"
+    },
+    {
+      "id": "C",
+      "title": "授权与审批",
+      "x": 0,
+      "y": 384,
+      "status": "复核中",
+      "purpose": "从方案提交到执行保持同一授权边界",
+      "rules": "发现和预检不能产生授权",
+      "accept": "任一批准绑定失效时停止后续调用",
+      "evidence": "71752d3 · src/preflight.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/preflight.rs"
+      ],
+      "task": "核对授权与审批的实现与测试边界",
+      "resume": "在 71752d3 核对 src/preflight.rs，验证：任一批准绑定失效时停止后续调用"
+    },
+    {
+      "id": "C-01",
+      "title": "授权策略",
+      "x": 310,
+      "y": 384,
+      "status": "复核中",
+      "purpose": "解析访问规则并在读取前后核对代次",
+      "rules": "读取失败禁止沿用旧授权",
+      "accept": "迟到结果被丢弃，恢复后可重试",
+      "evidence": "71752d3 · src/main.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/main.rs",
+        "tests/runtime.py"
+      ],
+      "task": "核对授权策略的实现与测试边界",
+      "resume": "在 71752d3 核对 src/main.rs，验证：迟到结果被丢弃，恢复后可重试"
+    },
+    {
+      "id": "C-02",
+      "title": "仅本地 · 资源权限追踪",
+      "x": 620,
+      "y": 384,
+      "status": "阻塞",
+      "purpose": "追踪数据边的资源修订并合并权限要求",
+      "rules": "顺序边不传递权限，编译不代表批准",
+      "accept": "分别验证同源不同修订和无资源的计算权限",
+      "evidence": "c9fbb9a 仅本地 · crates/nexus-workflow/src/review.rs，远端 71752d3 未纳入",
+      "freeze": "L1",
+      "paths": [],
+      "task": "核对仅本地 · 资源权限追踪的实现与测试边界",
+      "resume": "先对照远端并单独验证本地增量，不自动推送。"
+    },
+    {
+      "id": "C-03",
+      "title": "预检与代拟",
+      "x": 930,
+      "y": 384,
+      "status": "复核中",
+      "purpose": "校验完整请求、固定版本和调用顺序",
+      "rules": "不得启动提供者或保存预检结果",
+      "accept": "错误绑定整批拒绝，重复位置保留",
+      "evidence": "71752d3 · src/preflight.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/preflight.rs",
+        "tests/readonly.py"
+      ],
+      "task": "核对预检与代拟的实现与测试边界",
+      "resume": "在 71752d3 核对 src/preflight.rs，验证：错误绑定整批拒绝，重复位置保留"
+    },
+    {
+      "id": "C-04",
+      "title": "独立审批",
+      "x": 1240,
+      "y": 384,
+      "status": "复核中",
+      "purpose": "列出待审事项，核对内容和确认值",
+      "rules": "临时策略故障不能误删未过期申请",
+      "accept": "并发撤回后迟到批准不能恢复申请",
+      "evidence": "71752d3 · src/preflight.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/preflight.rs",
+        "tests/readonly.py"
+      ],
+      "task": "核对独立审批的实现与测试边界",
+      "resume": "在 71752d3 核对 src/preflight.rs，验证：并发撤回后迟到批准不能恢复申请"
+    },
+    {
+      "id": "C-05",
+      "title": "一次性批次",
+      "x": 1550,
+      "y": 384,
+      "status": "复核中",
+      "purpose": "消费批准并按原序逐项执行和复核",
+      "rules": "不得合并重复观察、重放或返回部分数据",
+      "accept": "第二项失败时无第三次读取，旧 ID 再执行失败",
+      "evidence": "71752d3 · src/preflight.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/preflight.rs",
+        "tests/runtime.py"
+      ],
+      "task": "核对一次性批次的实现与测试边界",
+      "resume": "在 71752d3 核对 src/preflight.rs，验证：第二项失败时无第三次读取，旧 ID 再执行失败"
+    },
+    {
+      "id": "D",
+      "title": "工作流与迁移",
+      "x": 0,
+      "y": 576,
+      "status": "复核中",
+      "purpose": "用类型化图表达不同领域的逻辑工作流",
+      "rules": "图编译保持无业务 I/O",
+      "accept": "实验比较和表格聚合共享编译器",
+      "evidence": "71752d3 · crates/nexus-workflow/Cargo.toml · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "crates/nexus-workflow/Cargo.toml"
+      ],
+      "task": "核对工作流与迁移的实现与测试边界",
+      "resume": "在 71752d3 核对 crates/nexus-workflow/Cargo.toml，验证：实验比较和表格聚合共享编译器"
+    },
+    {
+      "id": "D-01",
+      "title": "工作流定义",
+      "x": 310,
+      "y": 576,
+      "status": "复核中",
+      "purpose": "声明节点、输入绑定、先后约束和导出",
+      "rules": "定义不携带批准、路径或命令",
+      "accept": "未知字段拒绝，往返保持边类型",
+      "evidence": "71752d3 · crates/nexus-workflow/src/lib.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "crates/nexus-workflow/src/lib.rs",
+        "crates/nexus-workflow/tests/wire.rs"
+      ],
+      "task": "核对工作流定义的实现与测试边界",
+      "resume": "在 71752d3 核对 crates/nexus-workflow/src/lib.rs，验证：未知字段拒绝，往返保持边类型"
+    },
+    {
+      "id": "D-02",
+      "title": "图编译器",
+      "x": 620,
+      "y": 576,
+      "status": "复核中",
+      "purpose": "解析端口并确定性排序，输出逻辑计划",
+      "rules": "禁止隐式合并相同节点",
+      "accept": "环、悬空端口、版本漂移和超限均拒绝",
+      "evidence": "71752d3 · crates/nexus-workflow/src/compiler.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "crates/nexus-workflow/src/compiler.rs",
+        "crates/nexus-workflow/tests/compile.rs",
+        "crates/nexus-workflow/tests/common/mod.rs"
+      ],
+      "task": "核对图编译器的实现与测试边界",
+      "resume": "在 71752d3 核对 crates/nexus-workflow/src/compiler.rs，验证：环、悬空端口、版本漂移和超限均拒绝"
+    },
+    {
+      "id": "D-03",
+      "title": "执行绑定",
+      "x": 930,
+      "y": 576,
+      "status": "待开发",
+      "purpose": "把逻辑步骤绑定到可信实例和资源快照",
+      "rules": "新实例不能继承旧批准",
+      "accept": "撤权和换代均在下一次分派前阻止调用",
+      "evidence": "尚无实现",
+      "freeze": "L0",
+      "paths": [],
+      "task": "设计并验证执行绑定",
+      "resume": "先补合成拒绝用例，再验证：撤权和换代均在下一次分派前阻止调用"
+    },
+    {
+      "id": "D-04",
+      "title": "旧组合兼容迁移",
+      "x": 1240,
+      "y": 576,
+      "status": "待开发",
+      "purpose": "把现有线性配方和引用转换为 v1 图，先离线对照",
+      "rules": "不增加任意图 HTTP 入口，不替换现有授权执行路径。保持共享读取语义，禁止改写 SP 或前端。遇到未支持的策略必须明确拒绝。",
+      "accept": "对照旧配方的输出类型、权限要求和读取次数",
+      "evidence": "尚无实现",
+      "freeze": "L0",
+      "paths": [],
+      "task": "P0 · 旧配方到 v1 图的离线兼容性验证",
+      "resume": "从 compositions.json 的 overview 开始，先写对照测试。将读取、摘要、描述各映射为节点。验证输出与权限后再处理引用和 join。",
+      "criteria": [
+        {
+          "id": "AC-1",
+          "text": "overview 的结果类型和所需权限与旧实现一致",
+          "evidence": "",
+          "done": false
+        },
+        {
+          "id": "AC-2",
+          "text": "引用展开后不额外读取，同源 join 共享一次观察",
+          "evidence": "",
+          "done": false
+        },
+        {
+          "id": "AC-3",
+          "text": "类型不匹配、环和未知策略在开启来源前拒绝",
+          "evidence": "",
+          "done": false
+        },
+        {
+          "id": "AC-4",
+          "text": "旧 HTTP 请求、审批、撤权、重复位置语义回归通过",
+          "evidence": "",
+          "done": false
+        }
+      ]
+    },
+    {
+      "id": "D-05",
+      "title": "顺序批次迁移",
+      "x": 1550,
+      "y": 576,
+      "status": "待开发",
+      "purpose": "把批准方案的每个位置表示为独立节点",
+      "rules": "先后关系不自动传递数据",
+      "accept": "A、B、A 保留三次观察，B 失败后不再启动 A",
+      "evidence": "尚无实现",
+      "freeze": "L0",
+      "paths": [],
+      "task": "设计并验证顺序批次迁移",
+      "resume": "先补合成拒绝用例，再验证：A、B、A 保留三次观察，B 失败后不再启动 A"
+    },
+    {
+      "id": "E",
+      "title": "能力与运行时",
+      "x": 0,
+      "y": 768,
+      "status": "复核中",
+      "purpose": "管理能力发布、候选选择与依赖生命周期",
+      "rules": "依赖可用不等于用户可调用",
+      "accept": "卸载后旧租约拒绝迟到结果",
+      "evidence": "71752d3 · src/lib.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/lib.rs"
+      ],
+      "task": "核对能力与运行时的实现与测试边界",
+      "resume": "在 71752d3 核对 src/lib.rs，验证：卸载后旧租约拒绝迟到结果"
+    },
+    {
+      "id": "E-01",
+      "title": "通用能力契约",
+      "x": 310,
+      "y": 768,
+      "status": "复核中",
+      "purpose": "登记端口、类型和只读副作用",
+      "rules": "禁止资源读取伪装成纯计算",
+      "accept": "未知类型和重复契约不能覆盖目录",
+      "evidence": "71752d3 · crates/nexus-capability/src/lib.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "crates/nexus-capability/src/lib.rs",
+        "crates/nexus-capability/tests/catalog.rs"
+      ],
+      "task": "核对通用能力契约的实现与测试边界",
+      "resume": "在 71752d3 核对 crates/nexus-capability/src/lib.rs，验证：未知类型和重复契约不能覆盖目录"
+    },
+    {
+      "id": "E-02",
+      "title": "现网候选解析",
+      "x": 620,
+      "y": 768,
+      "status": "复核中",
+      "purpose": "按契约和优先级选择或固定实现",
+      "rules": "执行已开始不得换实现重试",
+      "accept": "固定绑定不可用时拒绝静默替代",
+      "evidence": "71752d3 · src/capability.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/capability.rs",
+        "tests/resolution.rs"
+      ],
+      "task": "核对现网候选解析的实现与测试边界",
+      "resume": "在 71752d3 核对 src/capability.rs，验证：固定绑定不可用时拒绝静默替代"
+    },
+    {
+      "id": "E-03",
+      "title": "显式能力目录",
+      "x": 930,
+      "y": 768,
+      "status": "复核中",
+      "purpose": "按发布声明校验类型和访问要求",
+      "rules": "内部步骤默认不可见",
+      "accept": "未发布能力无法经目录调用",
+      "evidence": "71752d3 · src/capability/catalog.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/capability/catalog.rs",
+        "tests/catalog.rs"
+      ],
+      "task": "核对显式能力目录的实现与测试边界",
+      "resume": "在 71752d3 核对 src/capability/catalog.rs，验证：未发布能力无法经目录调用"
+    },
+    {
+      "id": "E-04",
+      "title": "实例生命周期",
+      "x": 1240,
+      "y": 768,
+      "status": "复核中",
+      "purpose": "管理 Scope、依赖就绪和在途租约",
+      "rules": "有在途使用者时保留所需资源",
+      "accept": "菱形依赖在最后一个请求退出后释放",
+      "evidence": "71752d3 · src/runtime.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/runtime.rs",
+        "tests/lifecycle.rs"
+      ],
+      "task": "核对实例生命周期的实现与测试边界",
+      "resume": "在 71752d3 核对 src/runtime.rs，验证：菱形依赖在最后一个请求退出后释放"
+    },
+    {
+      "id": "E-05",
+      "title": "工作空间与热更新",
+      "x": 1550,
+      "y": 768,
+      "status": "复核中",
+      "purpose": "生成目录快照，切换来源和计算实现",
+      "rules": "无效配置保留上一版，禁止锁跨外部 I/O",
+      "accept": "无关配方变化不使批准失效，实例重启会失效",
+      "evidence": "71752d3 · src/workspace.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/workspace.rs",
+        "src/reload.rs",
+        "tests/runtime.py"
+      ],
+      "task": "核对工作空间与热更新的实现与测试边界",
+      "resume": "在 71752d3 核对 src/workspace.rs，验证：无关配方变化不使批准失效，实例重启会失效"
+    },
+    {
+      "id": "G",
+      "title": "资源与未来扩展",
+      "x": 0,
+      "y": 960,
+      "status": "复核中",
+      "purpose": "隔离基础类型、资源身份与未来存储",
+      "rules": "底层类型禁止依赖产品页面和业务系统",
+      "accept": "基础包能脱离 HTTP 单独测试",
+      "evidence": "71752d3 · Cargo.toml · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "Cargo.toml"
+      ],
+      "task": "核对资源与未来扩展的实现与测试边界",
+      "resume": "在 71752d3 核对 Cargo.toml，验证：基础包能脱离 HTTP 单独测试"
+    },
+    {
+      "id": "G-01",
+      "title": "类型与资源",
+      "x": 310,
+      "y": 960,
+      "status": "复核中",
+      "purpose": "标识类型版本及逻辑资源修订",
+      "rules": "引用不授予访问权，不允许路径冒充标识",
+      "accept": "拒绝零版本、非法名称，修订独立比较",
+      "evidence": "71752d3 · crates/nexus-core/src/lib.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "crates/nexus-core/src/lib.rs",
+        "crates/nexus-core/tests/identity.rs"
+      ],
+      "task": "核对类型与资源的实现与测试边界",
+      "resume": "在 71752d3 核对 crates/nexus-core/src/lib.rs，验证：拒绝零版本、非法名称，修订独立比较"
+    },
+    {
+      "id": "G-02",
+      "title": "目录身份",
+      "x": 620,
+      "y": 960,
+      "status": "复核中",
+      "purpose": "持有原目录句柄，复核目录与运行代次",
+      "rules": "复制标记不能冒充同一目录",
+      "accept": "替换目录后拒绝发布旧结果",
+      "evidence": "71752d3 · src/identity.rs · 待逐格复核",
+      "freeze": "L1",
+      "paths": [
+        "src/identity.rs",
+        "tests/runtime.py"
+      ],
+      "task": "核对目录身份的实现与测试边界",
+      "resume": "在 71752d3 核对 src/identity.rs，验证：替换目录后拒绝发布旧结果"
+    },
+    {
+      "id": "G-03",
+      "title": "工作流与历史存储",
+      "x": 930,
+      "y": 960,
+      "status": "待开发",
+      "purpose": "保存模板版本、输入和执行记录",
+      "rules": "重启不得恢复已消耗授权",
+      "accept": "能追溯来源且中断任务不自动重放",
+      "evidence": "尚无实现",
+      "freeze": "L0",
+      "paths": [],
+      "task": "设计并验证工作流与历史存储",
+      "resume": "先补合成拒绝用例，再验证：能追溯来源且中断任务不自动重放"
+    },
+    {
+      "id": "G-04",
+      "title": "插件协议",
+      "x": 1240,
+      "y": 960,
+      "status": "待开发",
+      "purpose": "为进程外能力提供版本化注册和生命周期",
+      "rules": "禁止任意路径和命令透传",
+      "accept": "第二领域插件无需改动核心图算法",
+      "evidence": "尚无实现",
+      "freeze": "L0",
+      "paths": [],
+      "task": "设计并验证插件协议",
+      "resume": "先补合成拒绝用例，再验证：第二领域插件无需改动核心图算法"
+    },
+    {
+      "id": "G-05",
+      "title": "事件与审计",
+      "x": 1550,
+      "y": 960,
+      "status": "待开发",
+      "purpose": "关联执行、节点、产物与失败原因",
+      "rules": "日志不能包含凭据或私有路径",
+      "accept": "一条失败链可定位到节点和输入修订",
+      "evidence": "尚无实现",
+      "freeze": "L0",
+      "paths": [],
+      "task": "设计并验证事件与审计",
+      "resume": "先补合成拒绝用例，再验证：一条失败链可定位到节点和输入修订"
+    }
+  ],
+  "links": [
+    {
+      "to": "A-01",
+      "kind": "包含",
+      "from": "A"
+    },
+    {
+      "to": "A-02",
+      "kind": "包含",
+      "from": "A"
+    },
+    {
+      "to": "A-03",
+      "kind": "包含",
+      "from": "A"
+    },
+    {
+      "to": "A-04",
+      "kind": "包含",
+      "from": "A"
+    },
+    {
+      "to": "A-05",
+      "kind": "包含",
+      "from": "A"
+    },
+    {
+      "to": "B-01",
+      "kind": "包含",
+      "from": "B"
+    },
+    {
+      "to": "B-02",
+      "kind": "包含",
+      "from": "B"
+    },
+    {
+      "to": "B-03",
+      "kind": "包含",
+      "from": "B"
+    },
+    {
+      "to": "B-04",
+      "kind": "包含",
+      "from": "B"
+    },
+    {
+      "to": "B-05",
+      "kind": "包含",
+      "from": "B"
+    },
+    {
+      "to": "C-01",
+      "kind": "包含",
+      "from": "C"
+    },
+    {
+      "to": "C-02",
+      "kind": "包含",
+      "from": "C"
+    },
+    {
+      "to": "C-03",
+      "kind": "包含",
+      "from": "C"
+    },
+    {
+      "to": "C-04",
+      "kind": "包含",
+      "from": "C"
+    },
+    {
+      "to": "C-05",
+      "kind": "包含",
+      "from": "C"
+    },
+    {
+      "to": "D-01",
+      "kind": "包含",
+      "from": "D"
+    },
+    {
+      "to": "D-02",
+      "kind": "包含",
+      "from": "D"
+    },
+    {
+      "to": "D-03",
+      "kind": "包含",
+      "from": "D"
+    },
+    {
+      "to": "D-04",
+      "kind": "包含",
+      "from": "D"
+    },
+    {
+      "to": "D-05",
+      "kind": "包含",
+      "from": "D"
+    },
+    {
+      "to": "E-01",
+      "kind": "包含",
+      "from": "E"
+    },
+    {
+      "to": "E-02",
+      "kind": "包含",
+      "from": "E"
+    },
+    {
+      "to": "E-03",
+      "kind": "包含",
+      "from": "E"
+    },
+    {
+      "to": "E-04",
+      "kind": "包含",
+      "from": "E"
+    },
+    {
+      "to": "E-05",
+      "kind": "包含",
+      "from": "E"
+    },
+    {
+      "to": "G-01",
+      "kind": "包含",
+      "from": "G"
+    },
+    {
+      "to": "G-02",
+      "kind": "包含",
+      "from": "G"
+    },
+    {
+      "to": "G-03",
+      "kind": "包含",
+      "from": "G"
+    },
+    {
+      "to": "G-04",
+      "kind": "包含",
+      "from": "G"
+    },
+    {
+      "to": "G-05",
+      "kind": "包含",
+      "from": "G"
+    },
+    {
+      "to": "A-01",
+      "kind": "依赖",
+      "from": "A-02"
+    },
+    {
+      "to": "A-03",
+      "kind": "依赖",
+      "from": "A-01"
+    },
+    {
+      "to": "B-01",
+      "kind": "依赖",
+      "from": "A-01"
+    },
+    {
+      "to": "C-03",
+      "kind": "依赖",
+      "from": "A-01"
+    },
+    {
+      "to": "D-03",
+      "kind": "依赖",
+      "from": "A-04"
+    },
+    {
+      "to": "A-04",
+      "kind": "依赖",
+      "from": "A-05"
+    },
+    {
+      "to": "C-04",
+      "kind": "依赖",
+      "from": "A-05"
+    },
+    {
+      "to": "E-03",
+      "kind": "依赖",
+      "from": "B-01"
+    },
+    {
+      "to": "E-05",
+      "kind": "依赖",
+      "from": "B-01"
+    },
+    {
+      "to": "B-02",
+      "kind": "依赖",
+      "from": "B-01"
+    },
+    {
+      "to": "C-01",
+      "kind": "依赖",
+      "from": "B-01"
+    },
+    {
+      "to": "B-02",
+      "kind": "依赖",
+      "from": "B-03"
+    },
+    {
+      "to": "B-04",
+      "kind": "依赖",
+      "from": "B-03"
+    },
+    {
+      "to": "G-02",
+      "kind": "依赖",
+      "from": "B-05"
+    },
+    {
+      "to": "A-03",
+      "kind": "依赖",
+      "from": "C-01"
+    },
+    {
+      "to": "D-02",
+      "kind": "依赖",
+      "from": "C-02"
+    },
+    {
+      "to": "B-01",
+      "kind": "依赖",
+      "from": "C-03"
+    },
+    {
+      "to": "C-01",
+      "kind": "依赖",
+      "from": "C-03"
+    },
+    {
+      "to": "C-03",
+      "kind": "依赖",
+      "from": "C-04"
+    },
+    {
+      "to": "C-04",
+      "kind": "依赖",
+      "from": "C-05"
+    },
+    {
+      "to": "B-05",
+      "kind": "依赖",
+      "from": "C-05"
+    },
+    {
+      "to": "B-03",
+      "kind": "依赖",
+      "from": "C-05"
+    },
+    {
+      "to": "E-05",
+      "kind": "依赖",
+      "from": "C-05"
+    },
+    {
+      "to": "E-01",
+      "kind": "依赖",
+      "from": "D-01"
+    },
+    {
+      "to": "G-01",
+      "kind": "依赖",
+      "from": "D-01"
+    },
+    {
+      "to": "D-01",
+      "kind": "依赖",
+      "from": "D-02"
+    },
+    {
+      "to": "E-01",
+      "kind": "依赖",
+      "from": "D-02"
+    },
+    {
+      "to": "D-02",
+      "kind": "依赖",
+      "from": "D-03"
+    },
+    {
+      "to": "C-02",
+      "kind": "依赖",
+      "from": "D-03"
+    },
+    {
+      "to": "E-04",
+      "kind": "依赖",
+      "from": "D-03"
+    },
+    {
+      "to": "E-05",
+      "kind": "依赖",
+      "from": "D-03"
+    },
+    {
+      "to": "D-02",
+      "kind": "依赖",
+      "from": "D-04"
+    },
+    {
+      "to": "B-02",
+      "kind": "依赖",
+      "from": "D-04"
+    },
+    {
+      "to": "B-03",
+      "kind": "依赖",
+      "from": "D-04"
+    },
+    {
+      "to": "D-04",
+      "kind": "依赖",
+      "from": "D-05"
+    },
+    {
+      "to": "C-05",
+      "kind": "依赖",
+      "from": "D-05"
+    },
+    {
+      "to": "D-03",
+      "kind": "依赖",
+      "from": "D-05"
+    },
+    {
+      "to": "G-01",
+      "kind": "依赖",
+      "from": "E-01"
+    },
+    {
+      "to": "E-04",
+      "kind": "依赖",
+      "from": "E-02"
+    },
+    {
+      "to": "E-02",
+      "kind": "依赖",
+      "from": "E-03"
+    },
+    {
+      "to": "E-04",
+      "kind": "依赖",
+      "from": "E-05"
+    },
+    {
+      "to": "B-05",
+      "kind": "依赖",
+      "from": "E-05"
+    },
+    {
+      "to": "D-01",
+      "kind": "依赖",
+      "from": "G-03"
+    },
+    {
+      "to": "E-01",
+      "kind": "依赖",
+      "from": "G-04"
+    },
+    {
+      "to": "E-04",
+      "kind": "依赖",
+      "from": "G-04"
+    },
+    {
+      "to": "D-03",
+      "kind": "依赖",
+      "from": "G-05"
+    },
+    {
+      "to": "A-01",
+      "kind": "禁止依赖",
+      "from": "G-01"
+    },
+    {
+      "to": "B-05",
+      "kind": "禁止依赖",
+      "from": "D-02"
+    },
+    {
+      "to": "B-05",
+      "kind": "禁止依赖",
+      "from": "A-05"
+    },
+    {
+      "to": "A-02",
+      "kind": "禁止依赖",
+      "from": "D-01"
+    }
+  ]
+}

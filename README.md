@@ -6,6 +6,8 @@
 
 [施工交接、冻结规则、AI 提案与 Git 检查指南](docs/operations.md) · [下一步提案样例](examples/D-02-proposal.json)
 
+[试用完整 Nexus 蓝图 · 36 格与施工交接](projects/nexus/README.md)。导入超过 24 条关系的蓝图时默认只显示选中格子的连线，可在属性区切换。此过滤不改变检查、复核传播或导出内容。
+
 ## 打开
 
 下载仓库 ZIP，解压后用浏览器打开 `index.html`。页面自带样例，不需要联网。若浏览器禁止 file 协议，在此目录运行 `python -m http.server 8765 --bind 127.0.0.1`，然后打开 http://127.0.0.1:8765/ 。这个命令会只读提供当前目录下的文件，请使用单独的工具目录。

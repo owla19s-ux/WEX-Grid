@@ -76,7 +76,7 @@ p{font-size:13px;line-height:1.7;color:#667892}
 <footer><button id="undo" disabled>撤销</button><button id="redo" disabled>重做</button><button id="minus">−</button><code id="percent"></code><button id="plus">＋</button><button id="fit">适配画布</button></footer>
 <div id="alert" role="alert" hidden><span id="warning"></span><button id="recover" hidden>重置暂存</button></div><div id="info"></div><div id="msg" role="status"></div></section>
 <aside><div class="row"><h2>格子属性</h2><code id="code"></code></div>
-<select id="jump" aria-label="定位格子"></select><div id="fields">
+<button id="lineMode" aria-pressed="false">仅看当前格连线</button><select id="jump" aria-label="定位格子"></select><div id="fields">
 <details><summary id="revision"></summary><div id="entries" style="max-height:180px;overflow:auto"></div></details>
 <p id="pending"></p><button id="reviewed" hidden>确认已复核</button>
 <label for="freeze">冻结等级</label><select id="freeze"><option value="L0">L0 · 探索</option><option value="L1">L1 · 内部实现</option><option value="L2">L2 · 公共契约冻结</option><option value="L3">L3 · 核心原则冻结</option></select>
@@ -436,11 +436,19 @@ $('recover').onclick=()=>{
 };
 const cell=id=>doc.cells.find(c=>c.id===id);
 const el=(name,text)=>{const item=document.createElement(name);item.textContent=text;return item};
+let focusLines=false;
+function setLineMode(value){
+ focusLines=value;
+ $('lineMode').textContent=value?'显示全部连线':'仅看当前格连线';
+ $('lineMode').setAttribute('aria-pressed',String(value));
+}
+$('lineMode').onclick=()=>{setLineMode(!focusLines);diagram()};
 function diagram(){
  const svg=$('edges');svg.replaceChildren();
  const make=(type,attrs)=>{const e=document.createElementNS(svg.namespaceURI,type);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);svg.append(e);return e};
  const index=new Map(visibleCells().map(c=>[c.id,c]));
  for(const l of doc.links){
+  if(focusLines&&selected&&l.from!==selected&&l.to!==selected)continue;
   const a=index.get(l.from),b=index.get(l.to);
   if(!a||!b)continue;
   const ax=a.x+width(a)/2,ay=a.y+height(a)/2,bx=b.x+width(b)/2,by=b.y+height(b)/2;
@@ -647,7 +655,7 @@ function load(data){
  if(!valid(data))return say('无效蓝图，原草稿已保留');
  if(doc&&!confirm('替换当前草稿？未导出的修改将丢失。'))return;
  folded.clear();past.length=future.length=0;current=null;group=null;drag=null;
- doc=data;mode=false;logView();$('project').value=data.title;choose(data.cells[1]?.id||data.cells[0]?.id);fit();persist();say('');
+ doc=data;setLineMode(data.links.length>24);mode=false;logView();$('project').value=data.title;choose(data.cells[1]?.id||data.cells[0]?.id);fit();persist();say('');
 }
 $('empty').onclick=()=>load({format:'wex-grid/1',title:'新蓝图',cells:[],links:[]});
 $('demo').onclick=()=>load(sample());
