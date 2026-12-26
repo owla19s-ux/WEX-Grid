@@ -4,7 +4,7 @@ from threading import Thread
 import json
 from pathlib import Path
 import shutil
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=shutil.which("chromium"))
@@ -51,7 +51,7 @@ with sync_playwright() as p:
     data["links"][0]["to"]="missing"
     upload(data)
     assert tab.locator(".cell").count() == 7
-    assert "无效" in tab.inner_text("#msg")
+    expect(tab.locator("#msg")).to_contain_text("无效")
     click("#demo")
     click("#check")
     assert "通过" in tab.inner_text("#msg")
@@ -66,6 +66,69 @@ with sync_playwright() as p:
     tab.set_viewport_size({"width":390,"height":844})
     click("#fit")
     assert tab.locator(".cell").count() == 6
+    def download_json(button):
+        with tab.expect_download() as d:
+            click(button)
+        return json.loads(d.value.path().read_text())
+
+    click("#demo")
+    handoff = download_json("#handoff")
+    assert handoff == json.loads(Path("examples/D-02-context.json").read_text(encoding="utf-8"))
+    upload(handoff)
+    expect(tab.locator("#msg")).to_contain_text("无效")
+    original = download_json("#save")
+    assert tab.is_disabled("#undo")
+    click("#remove")
+    assert tab.locator(".cell").count() == 5
+    click("#undo")
+    assert download_json("#save") == original
+    click("#redo")
+    assert tab.locator(".cell").count() == 5
+    click("#undo")
+    tab.select_option("#jump", "D-02")
+    tab.select_option("#parentCell", "D-01")
+    assert tab.is_disabled("#redo")
+    tab.select_option("#jump", "D-01")
+    assert not tab.locator('#parentCell option[value="D-02"]').count()
+    tab.select_option("#jump", "D-02")
+    tab.select_option("#jump", "G-01")
+    tab.select_option("#parentCell", "D-02")
+    tab.select_option("#jump", "D-01")
+    before_fold = download_json("#save")
+    click("#fold")
+    assert tab.locator(".cell").count() == 4
+    assert download_json("#save") == before_fold
+    tab.select_option("#jump","G-01")
+    assert tab.locator(".cell").count() == 6
+    assert download_json("#handoff")["ancestors"] == ["D-02", "D-01"]
+    tab.select_option("#jump", "D-02")
+    tab.fill("#width", "320")
+    tab.press("#width", "Tab")
+    tab.fill("#requirement", "拒绝类型漂移")
+    click("#addCheck")
+    tab.select_option("#status","已验收")
+    click("#check")
+    assert "未通过" in tab.inner_text("#msg")
+    tab.locator("#criteria input[type=checkbox]").check()
+    tab.fill("#criteria input[type=text]", "71752d3 · test")
+    click("#check")
+    assert "通过" in tab.inner_text("#msg")
+    edited = download_json("#save")
+    upload(edited)
+    assert download_json("#save") == edited
+    context = download_json("#handoff")
+    assert context["focus"]["id"] == "D-02"
+    assert context["focus"]["width"] == 320
+    assert context["focus"]["criteria"][0]["evidence"] == "71752d3 · test"
+    assert context["ancestors"] == ["D-01"]
+    assert context["affected"] == ["D-03"]
+    assert "G-01" in context["dependencies"]
+    assert "C-02" not in {c["id"] for c in context["neighbors"]}
+    edited["cells"][1]["criteria"][0]["done"] = "true"
+    upload(edited)
+    expect(tab.locator("#msg")).to_contain_text("无效")
+    assert download_json("#save")["cells"][1]["criteria"][0]["done"] is True
+    click("#demo")
     # A stale tab must not replace a more recent draft on edit or reload.
     key = "wex-grid.draft.v1"
     other = tab.context.new_page()
