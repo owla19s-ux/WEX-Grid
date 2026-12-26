@@ -19,7 +19,7 @@ with sync_playwright() as p:
         tab.locator(selector).click()
     def upload(data):
         tab.locator("#file").set_input_files(dict(name="test.json", mimeType="application/json", buffer=json.dumps(data).encode()))
-    tab.on("dialog", lambda d: d.accept())
+    tab.on("dialog", lambda d: d.accept("G-01") if d.type=="prompt" else d.accept())
     assert tab.locator(".cell").count() == 6
     assert json.loads(tab.locator("#sample").text_content()) == json.loads(Path("examples/nexus.json").read_text(encoding="utf-8"))
     node = tab.locator('[data-id="D-02"]')
@@ -81,7 +81,10 @@ with sync_playwright() as p:
     click("#remove")
     assert tab.locator(".cell").count() == 5
     click("#undo")
-    assert download_json("#save") == original
+    restored = download_json("#save")
+    assert restored["revision"] == 2
+    assert restored["history"][-1]["what"] == "撤销"
+    assert restored["cells"] == original["cells"] and restored["links"] == original["links"]
     click("#redo")
     assert tab.locator(".cell").count() == 5
     click("#undo")
@@ -112,7 +115,7 @@ with sync_playwright() as p:
     tab.locator("#criteria input[type=checkbox]").check()
     tab.fill("#criteria input[type=text]", "71752d3 · test")
     click("#check")
-    assert "通过" in tab.inner_text("#msg")
+    assert "待复核" in tab.inner_text("#msg")
     edited = download_json("#save")
     upload(edited)
     assert download_json("#save") == edited
@@ -129,6 +132,64 @@ with sync_playwright() as p:
     expect(tab.locator("#msg")).to_contain_text("无效")
     assert download_json("#save")["cells"][1]["criteria"][0]["done"] is True
     click("#demo")
+    click("#demo")
+    tab.select_option("#jump","G-01")
+    tab.select_option("#freeze","L3")
+    assert tab.is_disabled("#rules") and tab.is_disabled("#remove")
+    tab.select_option("#jump","E-01")
+    tab.locator("#relations button").last.click()
+    assert len(download_json("#save")["links"]) == 6
+    tab.select_option("#jump","G-01")
+    tab.select_option("#freeze","L1")
+    tab.fill("#rules","修改资源版本约束")
+    tab.fill("#task","验证类型")
+    tab.fill("#resume","核查下游")
+    tab.fill("#paths","src/lib.rs\ntests/types.rs")
+    change = download_json("#save")
+    assert change["history"][-1]["revision"] == change["revision"]
+    cells = {c["id"]:c for c in change["cells"]}
+    assert "review" not in cells["D-01"]
+    for name in ["D-03","D-02","E-01","C-02"]:
+        assert cells[name]["review"] == ["G-01"]
+    assert cells["G-01"]["paths"] == ["src/lib.rs","tests/types.rs"]
+    tab.reload()
+    tab.select_option("#jump","D-02")
+    assert "G-01" in tab.inner_text("#pending")
+    click("#reviewed")
+    assert not download_json("#handoff")["focus"].get("review")
+    tab.select_option("#jump","G-01")
+    hand = download_json("#handoff")
+    assert hand["focus"]["resume"]=="核查下游"
+    assert hand["revision"]>change["revision"]
+    old_revision = hand["revision"]
+    click("#undo")
+    click("#redo")
+    tab.select_option("#jump","G-01")
+    hand = download_json("#handoff")
+    assert hand["revision"] == old_revision+2
+    proposal={"format":"wex-grid-proposal/1","project":hand["project"],"revision":hand["revision"],
+              "id":"G-01","before":"核查下游","resume":"运行测试"}
+    def propose(payload):
+        tab.locator("#proposal").set_input_files(dict(name="p.json",mimeType="application/json",buffer=json.dumps(payload).encode()))
+    propose(dict(proposal,freeze="L0"))
+    expect(tab.locator("#msg")).to_contain_text("拒绝")
+    assert tab.input_value("#resume")=="核查下游"
+    propose(proposal)
+    expect(tab.locator("#resume")).to_have_value("运行测试")
+    propose(proposal)
+    expect(tab.locator("#msg")).to_contain_text("拒绝")
+    click("#demo")
+    suggest = json.loads(Path("examples/D-02-proposal.json").read_text(encoding="utf8"))
+    propose(suggest)
+    expect(tab.locator("#resume")).to_have_value(suggest["resume"])
+    tab.reload()
+    assert tab.input_value("#resume") == suggest["resume"]
+    legacy = json.loads(Path("examples/nexus.json").read_text(encoding="utf8"))
+    for item in legacy["cells"]:
+        item.pop("paths", None)
+    upload(legacy)
+    expect(tab.locator("#paths")).to_have_value("")
+    assert download_json("#save")==legacy
     # A stale tab must not replace a more recent draft on edit or reload.
     key = "wex-grid.draft.v1"
     other = tab.context.new_page()

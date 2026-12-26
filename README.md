@@ -4,6 +4,8 @@
 
 [桌面截图](docs/desktop.png) · [手机模拟截图](docs/mobile.png)
 
+[施工交接、冻结规则、AI 提案与 Git 检查指南](docs/operations.md) · [下一步提案样例](examples/D-02-proposal.json)
+
 ## 打开
 
 下载仓库 ZIP，解压后用浏览器打开 `index.html`。页面自带样例，不需要联网。若浏览器禁止 file 协议，在此目录运行 `python -m http.server 8765 --bind 127.0.0.1`，然后打开 http://127.0.0.1:8765/ 。这个命令会只读提供当前目录下的文件，请使用单独的工具目录。
@@ -45,7 +47,7 @@
 
 [格式样例](examples/nexus.json) 使用 `wex-grid/1`。格子以唯一 id 标识，位置单独保存在 x 和 y。关系由 from、to、kind 确定。上限 500 格、2000 条关系。导入文件上限为 32 MB。两端格子重叠时可从属性面板查看或移除关系。
 
-当前只提供单文件网页与 JSON 交接。没有 Rust 启动器、直接 AI 接口或后台服务。后续先验证实际项目的交接体验，再决定 CLI 和本地服务的范围。
+单文件网页可离线运行，支持人工确认的 JSON 提案。可选的 tools/audit.py 只读检查 Git 提交中的路径。没有 Rust 启动器、模型连接或后台服务。
 
 ## 回归
 

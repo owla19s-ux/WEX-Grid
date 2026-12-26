@@ -2,19 +2,123 @@
   "format": "wex-grid/1",
   "title": "WEX_Nexus · 通用内核",
   "cells": [
-    {"id":"D-01","title":"工作流定义","status":"复核中","x":60,"y":80,"purpose":"描述输入、节点、端口和显式输出，分开表达数据绑定与执行顺序。","rules":"定义不能声明已获授权，也不能携带外部命令。","accept":"合法图可以往返序列化，未知字段被拒绝。","evidence":"0d66c8c · crates/nexus-workflow/tests/wire.rs"},
-    {"id":"D-02","title":"图编译器","status":"复核中","x":360,"y":80,"purpose":"解析类型化端口，检查环路并生成确定性的逻辑计划。","rules":"不能启动外部程序。保留重复读取，顺序边不传递数据。","accept":"乱序输入生成等价计划。拒绝环路、缺失端口和版本漂移。","evidence":"71752d3 · crates/nexus-workflow/tests/compile.rs"},
-    {"id":"D-03","title":"执行绑定","status":"待开发","x":660,"y":80,"purpose":"将逻辑计划绑定到实际提供者与资源版本。","rules":"编译成功不能代替审批。","accept":"撤权或实例替换后阻止旧计划执行。","evidence":""},
-    {"id":"E-01","title":"能力契约","status":"复核中","x":60,"y":320,"purpose":"登记能力、端口、读取行为和权限要求。","rules":"拒绝覆盖已登记契约。","accept":"未登记类型、重复端口和无权限的资源读取均被拒绝。","evidence":"6c29ec9 · crates/nexus-capability/tests/catalog.rs"},
-    {"id":"G-01","title":"类型与资源","status":"复核中","x":360,"y":320,"purpose":"提供稳定标识、类型版本及资源修订引用。","rules":"禁止依赖 HTTP 和具体实验系统。","accept":"不接受文件路径，类型版本与资源修订独立。","evidence":"130c5b1 · crates/nexus-core/tests/identity.rs"},
-    {"id":"C-02","title":"权限复核","status":"设计中","x":660,"y":320,"purpose":"按输入修订追踪数据来源，汇总每个资源的权限需求。","rules":"资源引用不构成授权。","accept":"同一资源不同修订独立复核，顺序边不能引入额外数据来源。","evidence":"c9fbb9a · 本地提交，待核对远端"}
+    {
+      "id": "D-01",
+      "title": "工作流定义",
+      "status": "复核中",
+      "x": 60,
+      "y": 80,
+      "purpose": "描述输入、节点、端口和显式输出，分开表达数据绑定与执行顺序。",
+      "rules": "定义不能声明已获授权，也不能携带外部命令。",
+      "accept": "合法图可以往返序列化，未知字段被拒绝。",
+      "evidence": "0d66c8c · crates/nexus-workflow/tests/wire.rs",
+      "paths": [
+        "crates/nexus-workflow/src/lib.rs",
+        "crates/nexus-workflow/tests/wire.rs"
+      ]
+    },
+    {
+      "id": "D-02",
+      "title": "图编译器",
+      "status": "复核中",
+      "x": 360,
+      "y": 80,
+      "purpose": "解析类型化端口，检查环路并生成确定性的逻辑计划。",
+      "rules": "不能启动外部程序。保留重复读取，顺序边不传递数据。",
+      "accept": "乱序输入生成等价计划。拒绝环路、缺失端口和版本漂移。",
+      "evidence": "71752d3 · crates/nexus-workflow/tests/compile.rs",
+      "paths": [
+        "crates/nexus-workflow/src/compiler.rs",
+        "crates/nexus-workflow/tests/compile.rs"
+      ]
+    },
+    {
+      "id": "D-03",
+      "title": "执行绑定",
+      "status": "待开发",
+      "x": 660,
+      "y": 80,
+      "purpose": "将逻辑计划绑定到实际提供者与资源版本。",
+      "rules": "编译成功不能代替审批。",
+      "accept": "撤权或实例替换后阻止旧计划执行。",
+      "evidence": ""
+    },
+    {
+      "id": "E-01",
+      "title": "能力契约",
+      "status": "复核中",
+      "x": 60,
+      "y": 320,
+      "purpose": "登记能力、端口、读取行为和权限要求。",
+      "rules": "拒绝覆盖已登记契约。",
+      "accept": "未登记类型、重复端口和无权限的资源读取均被拒绝。",
+      "evidence": "6c29ec9 · crates/nexus-capability/tests/catalog.rs",
+      "paths": [
+        "crates/nexus-capability/src/lib.rs",
+        "crates/nexus-capability/tests/catalog.rs"
+      ]
+    },
+    {
+      "id": "G-01",
+      "title": "类型与资源",
+      "status": "复核中",
+      "x": 360,
+      "y": 320,
+      "purpose": "提供稳定标识、类型版本及资源修订引用。",
+      "rules": "禁止依赖 HTTP 和具体实验系统。",
+      "accept": "不接受文件路径，类型版本与资源修订独立。",
+      "evidence": "130c5b1 · crates/nexus-core/tests/identity.rs",
+      "paths": [
+        "crates/nexus-core/src/lib.rs",
+        "crates/nexus-core/tests/identity.rs"
+      ]
+    },
+    {
+      "id": "C-02",
+      "title": "权限复核",
+      "status": "设计中",
+      "x": 660,
+      "y": 320,
+      "purpose": "按输入修订追踪数据来源，汇总每个资源的权限需求。",
+      "rules": "资源引用不构成授权。",
+      "accept": "同一资源不同修订独立复核，顺序边不能引入额外数据来源。",
+      "evidence": "c9fbb9a · 本地提交，待核对远端",
+      "paths": [
+        "crates/nexus-workflow/src/review.rs",
+        "crates/nexus-workflow/tests/compile.rs"
+      ]
+    }
   ],
-  "links":[
-    {"from":"D-02","to":"D-01","kind":"依赖"},
-    {"from":"D-03","to":"D-02","kind":"依赖"},
-    {"from":"D-02","to":"E-01","kind":"依赖"},
-    {"from":"E-01","to":"G-01","kind":"依赖"},
-    {"from":"D-03","to":"C-02","kind":"依赖"},
-    {"from":"C-02","to":"G-01","kind":"依赖"}
+  "links": [
+    {
+      "from": "D-02",
+      "to": "D-01",
+      "kind": "依赖"
+    },
+    {
+      "from": "D-03",
+      "to": "D-02",
+      "kind": "依赖"
+    },
+    {
+      "from": "D-02",
+      "to": "E-01",
+      "kind": "依赖"
+    },
+    {
+      "from": "E-01",
+      "to": "G-01",
+      "kind": "依赖"
+    },
+    {
+      "from": "D-03",
+      "to": "C-02",
+      "kind": "依赖"
+    },
+    {
+      "from": "C-02",
+      "to": "G-01",
+      "kind": "依赖"
+    }
   ]
 }

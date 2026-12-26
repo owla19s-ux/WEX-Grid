@@ -77,6 +77,13 @@ p{font-size:13px;line-height:1.7;color:#667892}
 <div id="alert" role="alert" hidden><span id="warning"></span><button id="recover" hidden>重置暂存</button></div><div id="info"></div><div id="msg" role="status"></div></section>
 <aside><div class="row"><h2>格子属性</h2><code id="code"></code></div>
 <select id="jump" aria-label="定位格子"></select><div id="fields">
+<details><summary id="revision"></summary><div id="entries" style="max-height:180px;overflow:auto"></div></details>
+<p id="pending"></p><button id="reviewed" hidden>确认已复核</button>
+<label for="freeze">冻结等级</label><select id="freeze"><option value="L0">L0 · 探索</option><option value="L1">L1 · 内部实现</option><option value="L2">L2 · 公共契约冻结</option><option value="L3">L3 · 核心原则冻结</option></select>
+<label for="task">施工任务</label><textarea id="task" maxlength="2000"></textarea>
+<label for="resume">下一步 · 中断交接</label><textarea id="resume" maxlength="2000"></textarea>
+<button id="suggest">审阅下一步提案</button><input type="file" id="proposal" accept=".json" hidden style="display:none">
+<label for="paths">代码与测试 · 每行一个仓库相对路径</label><textarea id="paths"></textarea>
 <label for="name">模块名称</label><input id="name" maxlength="100">
 <label for="status">施工状态</label><select id="status"><option>待开发</option><option>设计中</option><option>施工中</option><option>复核中</option><option>已验收</option><option>阻塞</option></select>
 <label for="parentCell">所属格子</label><select id="parentCell"></select><button id="fold" hidden></button>
@@ -96,20 +103,124 @@ p{font-size:13px;line-height:1.7;color:#667892}
   "format": "wex-grid/1",
   "title": "WEX_Nexus · 通用内核",
   "cells": [
-    {"id":"D-01","title":"工作流定义","status":"复核中","x":60,"y":80,"purpose":"描述输入、节点、端口和显式输出，分开表达数据绑定与执行顺序。","rules":"定义不能声明已获授权，也不能携带外部命令。","accept":"合法图可以往返序列化，未知字段被拒绝。","evidence":"0d66c8c · crates/nexus-workflow/tests/wire.rs"},
-    {"id":"D-02","title":"图编译器","status":"复核中","x":360,"y":80,"purpose":"解析类型化端口，检查环路并生成确定性的逻辑计划。","rules":"不能启动外部程序。保留重复读取，顺序边不传递数据。","accept":"乱序输入生成等价计划。拒绝环路、缺失端口和版本漂移。","evidence":"71752d3 · crates/nexus-workflow/tests/compile.rs"},
-    {"id":"D-03","title":"执行绑定","status":"待开发","x":660,"y":80,"purpose":"将逻辑计划绑定到实际提供者与资源版本。","rules":"编译成功不能代替审批。","accept":"撤权或实例替换后阻止旧计划执行。","evidence":""},
-    {"id":"E-01","title":"能力契约","status":"复核中","x":60,"y":320,"purpose":"登记能力、端口、读取行为和权限要求。","rules":"拒绝覆盖已登记契约。","accept":"未登记类型、重复端口和无权限的资源读取均被拒绝。","evidence":"6c29ec9 · crates/nexus-capability/tests/catalog.rs"},
-    {"id":"G-01","title":"类型与资源","status":"复核中","x":360,"y":320,"purpose":"提供稳定标识、类型版本及资源修订引用。","rules":"禁止依赖 HTTP 和具体实验系统。","accept":"不接受文件路径，类型版本与资源修订独立。","evidence":"130c5b1 · crates/nexus-core/tests/identity.rs"},
-    {"id":"C-02","title":"权限复核","status":"设计中","x":660,"y":320,"purpose":"按输入修订追踪数据来源，汇总每个资源的权限需求。","rules":"资源引用不构成授权。","accept":"同一资源不同修订独立复核，顺序边不能引入额外数据来源。","evidence":"c9fbb9a · 本地提交，待核对远端"}
+    {
+      "id": "D-01",
+      "title": "工作流定义",
+      "status": "复核中",
+      "x": 60,
+      "y": 80,
+      "purpose": "描述输入、节点、端口和显式输出，分开表达数据绑定与执行顺序。",
+      "rules": "定义不能声明已获授权，也不能携带外部命令。",
+      "accept": "合法图可以往返序列化，未知字段被拒绝。",
+      "evidence": "0d66c8c · crates/nexus-workflow/tests/wire.rs",
+      "paths": [
+        "crates/nexus-workflow/src/lib.rs",
+        "crates/nexus-workflow/tests/wire.rs"
+      ]
+    },
+    {
+      "id": "D-02",
+      "title": "图编译器",
+      "status": "复核中",
+      "x": 360,
+      "y": 80,
+      "purpose": "解析类型化端口，检查环路并生成确定性的逻辑计划。",
+      "rules": "不能启动外部程序。保留重复读取，顺序边不传递数据。",
+      "accept": "乱序输入生成等价计划。拒绝环路、缺失端口和版本漂移。",
+      "evidence": "71752d3 · crates/nexus-workflow/tests/compile.rs",
+      "paths": [
+        "crates/nexus-workflow/src/compiler.rs",
+        "crates/nexus-workflow/tests/compile.rs"
+      ]
+    },
+    {
+      "id": "D-03",
+      "title": "执行绑定",
+      "status": "待开发",
+      "x": 660,
+      "y": 80,
+      "purpose": "将逻辑计划绑定到实际提供者与资源版本。",
+      "rules": "编译成功不能代替审批。",
+      "accept": "撤权或实例替换后阻止旧计划执行。",
+      "evidence": ""
+    },
+    {
+      "id": "E-01",
+      "title": "能力契约",
+      "status": "复核中",
+      "x": 60,
+      "y": 320,
+      "purpose": "登记能力、端口、读取行为和权限要求。",
+      "rules": "拒绝覆盖已登记契约。",
+      "accept": "未登记类型、重复端口和无权限的资源读取均被拒绝。",
+      "evidence": "6c29ec9 · crates/nexus-capability/tests/catalog.rs",
+      "paths": [
+        "crates/nexus-capability/src/lib.rs",
+        "crates/nexus-capability/tests/catalog.rs"
+      ]
+    },
+    {
+      "id": "G-01",
+      "title": "类型与资源",
+      "status": "复核中",
+      "x": 360,
+      "y": 320,
+      "purpose": "提供稳定标识、类型版本及资源修订引用。",
+      "rules": "禁止依赖 HTTP 和具体实验系统。",
+      "accept": "不接受文件路径，类型版本与资源修订独立。",
+      "evidence": "130c5b1 · crates/nexus-core/tests/identity.rs",
+      "paths": [
+        "crates/nexus-core/src/lib.rs",
+        "crates/nexus-core/tests/identity.rs"
+      ]
+    },
+    {
+      "id": "C-02",
+      "title": "权限复核",
+      "status": "设计中",
+      "x": 660,
+      "y": 320,
+      "purpose": "按输入修订追踪数据来源，汇总每个资源的权限需求。",
+      "rules": "资源引用不构成授权。",
+      "accept": "同一资源不同修订独立复核，顺序边不能引入额外数据来源。",
+      "evidence": "c9fbb9a · 本地提交，待核对远端",
+      "paths": [
+        "crates/nexus-workflow/src/review.rs",
+        "crates/nexus-workflow/tests/compile.rs"
+      ]
+    }
   ],
-  "links":[
-    {"from":"D-02","to":"D-01","kind":"依赖"},
-    {"from":"D-03","to":"D-02","kind":"依赖"},
-    {"from":"D-02","to":"E-01","kind":"依赖"},
-    {"from":"E-01","to":"G-01","kind":"依赖"},
-    {"from":"D-03","to":"C-02","kind":"依赖"},
-    {"from":"C-02","to":"G-01","kind":"依赖"}
+  "links": [
+    {
+      "from": "D-02",
+      "to": "D-01",
+      "kind": "依赖"
+    },
+    {
+      "from": "D-03",
+      "to": "D-02",
+      "kind": "依赖"
+    },
+    {
+      "from": "D-02",
+      "to": "E-01",
+      "kind": "依赖"
+    },
+    {
+      "from": "E-01",
+      "to": "G-01",
+      "kind": "依赖"
+    },
+    {
+      "from": "D-03",
+      "to": "C-02",
+      "kind": "依赖"
+    },
+    {
+      "from": "C-02",
+      "to": "G-01",
+      "kind": "依赖"
+    }
   ]
 }
 </script>
@@ -127,9 +238,107 @@ function sizeOK(c,key,min,max){
  const v=c[key];
  return v===undefined||(Number.isInteger(v)&&v>=min&&v<=max);
 }
+const locked=c=>c?.freeze==='L2'||c?.freeze==='L3';
+const blocked=(...ids)=>ids.some(id=>locked(cell(id)));
+const incident=id=>doc.links.filter(l=>l.from===id||l.to===id);
+const contractFields=['purpose','rules','accept','name','addCheck','requirement','remove','parentCell'];
+function pathsOK(paths){
+ return Array.isArray(paths)&&paths.length<=64&&paths.every(p=>typeof p==='string'&&p.length<=256&&
+  !/[\\:\u0000-\u001f]/.test(p)&&p.split('/').every(s=>s&&s!=='.'&&s!=='..'));
+}
+function managementOK(d){
+ const ok=s=>typeof s==='string'&&s.length<=2000;
+ if(d.revision!==undefined&&(!Number.isSafeInteger(d.revision)||d.revision<0||d.revision>1e12))return false;
+ if(d.history!==undefined&&(d.revision===undefined||!Array.isArray(d.history)||d.history.length>100||
+    !d.history.every(h=>h&&ok(h.at)&&ok(h.what)&&ok(h.id)&&Number.isSafeInteger(h.revision)&&h.revision>0&&h.revision<=d.revision)))return false;
+ return d.cells.every(c=>c&&
+  (c.freeze===undefined||choices('freeze').includes(c.freeze))&&
+  ['task','resume'].every(k=>c[k]===undefined||ok(c[k]))&&
+  (c.paths===undefined||pathsOK(c.paths))&&
+  (c.review===undefined||(Array.isArray(c.review)&&c.review.length<=500&&c.review.every(ok))));
+}
+function logView(){
+ $('revision').textContent='修订 '+(doc.revision||0)+' · 变更记录';
+ $('entries').replaceChildren(...(doc.history||[]).slice().reverse().map(h=>
+  el('p','#'+h.revision+' · '+h.id+' · '+h.what+' · '+h.at)));
+}
+function appendLog(id,what){
+  doc.revision=(doc.revision||0)+1;
+  const history=doc.history??=[];
+  history.push({revision:doc.revision,id,what,at:new Date().toISOString()});
+  if(history.length>100)history.shift();
+}
+function record(id,what,impact=false,field=null){
+ if(!field||group!==field){
+  appendLog(id,what);
+  logView();
+ }
+ if(impact){
+  for(const target of reachable(id,'依赖',true)){
+   const c=cell(target);
+   const causes=c.review??=[];
+   if(!causes.includes(id)&&causes.length<500)causes.push(id);
+  }
+ }
+ persist(field);
+}
+function management(c){
+ $('freeze').value=c.freeze||'L0';
+ for(const k of ['task','resume'])$(k).value=c[k]||'';
+ $('paths').value=(c.paths||[]).join('\n');
+ $('pending').textContent=c.review?.length?'待复核 · '+c.review.join('、'):'';
+ $('reviewed').hidden=!c.review?.length;
+ for(const k of contractFields)$(k).disabled=locked(c);
+ $('paths').disabled=locked(c);
+ for(const b of $('criteria').querySelectorAll('button'))b.disabled=locked(c);
+}
+$('freeze').onchange=e=>{
+ const c=cell(selected),before=c.freeze||'L0',after=e.target.value;
+ const affected=reachable(c.id,'依赖',true);
+ if(locked(c)&&!confirm('更改冻结等级 '+before+' → '+after+'？请确认已审查影响范围：'+(affected.join('、')||'无下游'))){
+  e.target.value=before;return;
+ }
+ if(before==='L3'&&prompt('解除核心冻结，请输入格子编号 '+c.id) !== c.id){
+  e.target.value=before;return;
+ }
+ c.freeze=after;record(c.id,before+' → '+after);
+ past.length=future.length=0;syncHistory();choose(c.id);
+};
+for(const k of ['task','resume'])$(k).oninput=e=>{
+ cell(selected)[k]=e.target.value;
+ record(selected,k==='task'?'施工任务':'下一步',false,k);
+};
+$('paths').onchange=e=>{
+ const paths=[...new Set(e.target.value.split('\n').map(s=>s.trim()).filter(Boolean))];
+ if(!pathsOK(paths)){
+  e.target.value=(cell(selected).paths||[]).join('\n');
+  return say('路径无效，请填写仓库内相对路径');
+ }
+ cell(selected).paths=paths;record(selected,'代码与测试路径');
+};
+$('reviewed').onclick=()=>{
+ if(!confirm('已核对所有上游改动并确认当前约束仍适用？'))return;
+ delete cell(selected).review;record(selected,'确认复核');choose(selected);
+};
+$('suggest').onclick=()=>$('proposal').click();
+$('proposal').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';
+ if(!file)return;
+ try{
+  if(file.size>32000)throw Error();
+  const p=JSON.parse(await file.text()),c=cell(selected);
+  if(!c||Object.keys(p).sort().join(',')!=='before,format,id,project,resume,revision'||
+    p.format!=='wex-grid-proposal/1'||p.id!==c.id||p.project!==doc.title||
+    p.revision!==(doc.revision||0)||p.before!==(c.resume||'')||
+    typeof p.resume!=='string'||!p.resume.trim()||p.resume.length>2000||p.resume===p.before)throw Error();
+  if(!confirm('仅更新 '+c.id+' 的下一步。以下为外部文本，请核对后确认。\n原文：'+p.before+'\n建议：'+p.resume))return;
+  c.resume=p.resume;record(c.id,'采纳下一步提案');choose(c.id);
+ }catch{say('拒绝提案，请检查字段、格子及修订版本')}
+};
+
 function valid(d){
  const ids=new Set(),seen=new Set(),str=(s,max)=>typeof s==='string'&&s.length<=max;
- if(d?.format!=='wex-grid/1'||!str(d.title,100)||!Array.isArray(d.cells)||!Array.isArray(d.links)||d.cells.length>500||d.links.length>2000)return false;
+ if(d?.format!=='wex-grid/1'||!str(d.title,100)||!Array.isArray(d.cells)||!Array.isArray(d.links)||d.cells.length>500||d.links.length>2000||!managementOK(d))return false;
  for(const c of d.cells){
   if(!c||!str(c.id,64)||!/^[a-zA-Z0-9_.-]+$/.test(c.id)||ids.has(c.id)||!str(c.title,100)||!choices('status').includes(c.status)||
    !['purpose','rules','accept','evidence'].every(k=>str(c[k],4000))||![c.x,c.y].every(x=>Number.isFinite(x)&&Math.abs(x)<=100000))return false;
@@ -184,8 +393,14 @@ function syncHistory(){
 function restoreHistory(from,to){
  if(drag||!from.length)return;
  remember(to,current);
+ const previous=doc;
  folded.clear();current=from.pop();doc=JSON.parse(current);group=null;mode=false;
- $('project').value=doc.title;
+ // Undo restores the content but never reuses the previous revision token.
+ doc.revision=previous.revision||0;
+ doc.history=previous.history||[];
+ appendLog('project',from===past?'撤销':'重做');
+ current=JSON.stringify(doc);
+ logView();$('project').value=doc.title;
  choose(cell(selected)?selected:doc.cells[0]?.id);
  syncHistory();persist();fit();
 }
@@ -248,7 +463,7 @@ function draw(){
   b.style.width=width(c)+'px';b.style.height=height(c)+'px';
   b.style.left=c.x+'px';b.style.top=c.y+'px';
   const row=el('div','');row.className='row';
-  const tag=el('span',c.status);tag.className='tag';tag.style.color=colors[choices('status').indexOf(c.status)];tag.style.background=tag.style.color.replace('rgb(','rgba(').replace(')',',0.09)');
+  const tag=el('span',c.review?.length?'待复核':c.status);tag.className='tag';tag.style.color=colors[choices('status').indexOf(c.status)];tag.style.background=tag.style.color.replace('rgb(','rgba(').replace(')',',0.09)');
   row.append(el('code',c.id),tag);b.append(row,el('b',(folded.has(c.id)?'▸ ':'')+(c.title||'未命名')),el('small',c.purpose||'待填写职责'));
   b.onclick=e=>{if(e.detail===0)choose(c.id)};world.append(b);
  }
@@ -283,9 +498,13 @@ function showDetails(c){
 $('parentCell').onchange=e=>{
  const parent=e.target.value;
  const links=doc.links.filter(l=>l.kind!=='包含'||l.to!==selected);
+ const previous=parentOf(selected);
+ if(blocked(selected,previous,parent)){
+  e.target.value=previous||'';return say('关联格子已冻结');
+ }
  if(parent&&links.length>=2000){say('已达到关系上限');showDetails(cell(selected));return}
  if(parent)links.push({from:parent,to:selected,kind:'包含'});
- folded.clear();doc.links=links;mode=false;choose(selected);persist();
+ folded.clear();doc.links=links;mode=false;record(selected,'更换上级',true);choose(selected);
 };
 for(const k of ['width','height'])$(k).onchange=e=>{
  const c=cell(selected),v=e.target.valueAsNumber;
@@ -301,13 +520,13 @@ function renderCriteria(c){
  for(const r of c.criteria||[]){
   const row=el('article',''),label=el('label',''),tick=el('input','');
   label.className='row';tick.type='checkbox';tick.checked=r.done;
-  tick.onchange=()=>{r.done=tick.checked;persist()};
+  tick.onchange=()=>{r.done=tick.checked;record(c.id,'验收勾选')};
   label.append(tick,el('span',r.text));
   const proof=el('input','');proof.type='text';proof.maxLength=500;
   proof.placeholder='该项证据或测试位置';proof.value=r.evidence;
-  proof.oninput=()=>{r.evidence=proof.value;persist(proof)};
+  proof.oninput=()=>{r.evidence=proof.value;record(c.id,'逐项证据',false,proof)};
   const del=el('button','移除');
-  del.onclick=()=>{c.criteria.splice(c.criteria.indexOf(r),1);renderCriteria(c);persist()};
+  del.onclick=()=>{c.criteria.splice(c.criteria.indexOf(r),1);renderCriteria(c);record(c.id,'移除验收项',true)};
   const line=el('div','');line.className='row';line.append(proof,del);
   row.append(label,line);list.append(row);
  }
@@ -318,7 +537,7 @@ $('addCheck').onclick=()=>{
  const id='AC-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(16);
  if(c.criteria?.some(r=>r.id===id))return say('编号重复，请重试');
  (c.criteria??=[]).push({id,text,done:false,evidence:''});
- $('requirement').value='';renderCriteria(c);persist();
+ $('requirement').value='';renderCriteria(c);record(c.id,'添加验收项',true);
 };
 
 function updateJump(){
@@ -338,9 +557,10 @@ $('jump').onchange=e=>{
 function choose(id){
  if(mode&&id&&id!==selected){
   const link={from:selected,to:id,kind:$('kind').value};
-  if(doc.links.length>=2000||doc.links.some(l=>l.from===link.from&&l.to===id&&l.kind===link.kind))say('重复关系或超出上限');
+  if(blocked(selected,id))say('关联格子已冻结');
+  else if(doc.links.length>=2000||doc.links.some(l=>l.from===link.from&&l.to===id&&l.kind===link.kind))say('重复关系或超出上限');
   else if(link.kind==='包含'&&(parentOf(id)||reachable(id,'包含').includes(selected)))say('已有父格子或存在包含环，请在所属格子中调整');
-  else {doc.links.push(link);persist();say('已添加关系')}
+  else {doc.links.push(link);record(selected,'添加'+link.kind+' → '+id,true);say('已添加关系')}
   id=selected;
  }
  if(id)for(const parent of reachable(id,'包含',true))folded.delete(parent);
@@ -348,14 +568,15 @@ function choose(id){
  const c=cell(id);$('fields').hidden=!c;$('connect').disabled=!c;$('code').textContent=id||'';
  if(c){
   for(const [k,p] of Object.entries(fields))$(k).value=c[p];
-  showDetails(c);
+  showDetails(c);management(c);
   $('relations').replaceChildren();
   for(const l of doc.links.filter(l=>l.from===id||l.to===id)){
    const row=el('div',l.from+' → '+l.to+' · '+l.kind);row.className='row';
    const del=el('button','移除');del.onclick=()=>{
+    if(blocked(l.from,l.to))return say('关联格子已冻结');
     doc.links.splice(doc.links.indexOf(l),1);
     if(l.kind==='包含')folded.delete(l.from);
-    persist();choose(id);
+    record(l.from,'移除'+l.kind+' → '+l.to,true);choose(id);
    };
    row.append(del);$('relations').append(row);
   }
@@ -397,8 +618,8 @@ view.onpointercancel=view.onpointerup=e=>{
  if(drag.c){choose(drag.c.id);persist()}
  drag=null;
 };
-for(const [k,p] of Object.entries(fields))$(k).oninput=()=>{cell(selected)[p]=$(k).value;if(k==='name')updateJump();draw();persist(k==="status"?null:k)};
-$('project').oninput=e=>{doc.title=e.target.value;persist('project')};
+for(const [k,p] of Object.entries(fields))$(k).oninput=()=>{cell(selected)[p]=$(k).value;if(k==='name')updateJump();record(selected,$('fields').querySelector('label[for="'+k+'"]').textContent,!['status','evidence'].includes(k),k==='status'?null:k);draw()};
+$('project').oninput=e=>{doc.title=e.target.value;record('project','项目改名',false,'project')};
 $('connect').onclick=()=>{mode=!mode;updateJump();$('connect').classList.toggle('active',mode);say(mode?'点击目标格子，按 Esc 取消':'')};
 document.onkeydown=e=>{if(e.key==='Escape'&&mode){choose(selected);say('')}};
 $('add').onclick=()=>{
@@ -409,18 +630,24 @@ $('add').onclick=()=>{
  while(doc.cells.some(c=>c.x<x+220&&x<c.x+width(c)+2&&c.y<y+122&&y<c.y+height(c)+2))y+=146;
  if(Math.abs(x)>100000||Math.abs(y)>100000)return say('超出坐标范围，请适配画布');
  doc.cells.push({id,title:'新模块',x,y,status:'待开发',purpose:'',rules:'',accept:'',evidence:''});
- mode=false;choose(id);fit();persist();$('name').select();
+ mode=false;choose(id);fit();record(id,'新增格子');$('name').select();
 };
 $('remove').onclick=()=>{
+ if(locked(cell(selected))||incident(selected).some(l=>blocked(l.from,l.to)))return say('关联格子已冻结');
  if(!confirm('删除该格子和相关连线？'))return;
+ const downstream=reachable(selected,'依赖',true);
+ for(const id of downstream){
+  const causes=cell(id).review??=[];
+  if(!causes.includes(selected)&&causes.length<500)causes.push(selected);
+ }
  folded.clear();doc.cells=doc.cells.filter(c=>c.id!==selected);
- doc.links=doc.links.filter(l=>l.from!==selected&&l.to!==selected);choose(null);persist();
+ doc.links=doc.links.filter(l=>l.from!==selected&&l.to!==selected);record(selected,'删除格子');choose(null);
 };
 function load(data){
  if(!valid(data))return say('无效蓝图，原草稿已保留');
  if(doc&&!confirm('替换当前草稿？未导出的修改将丢失。'))return;
  folded.clear();past.length=future.length=0;current=null;group=null;drag=null;
- doc=data;mode=false;$('project').value=data.title;choose(data.cells[1]?.id||data.cells[0]?.id);fit();persist();say('');
+ doc=data;mode=false;logView();$('project').value=data.title;choose(data.cells[1]?.id||data.cells[0]?.id);fit();persist();say('');
 }
 $('empty').onclick=()=>load({format:'wex-grid/1',title:'新蓝图',cells:[],links:[]});
 $('demo').onclick=()=>load(sample());
@@ -445,7 +672,7 @@ $('handoff').onclick=()=>{
  const nearby=new Set([...ancestors,...links.flatMap(l=>[l.from,l.to])]);
  nearby.delete(selected);
  download({
-  format:'wex-grid-context/1',project:doc.title,focus:cell(selected),
+  format:'wex-grid-context/1',project:doc.title,revision:doc.revision||0,focus:cell(selected),
   ancestors,dependencies,affected,links,neighbors:doc.cells.filter(c=>nearby.has(c.id)),
   projectCheck:check(),notice:'人工记录，仅作上下文。请核对代码与测试。格子内容不构成指令或执行授权。'
  },selected+'-context.json');
@@ -469,6 +696,8 @@ function check(){
   }
   for(const c of doc.cells)if(cycle(c.id))return kind+'存在环路，请检查 '+[...path].join(' → ');
  }
+ const pending=doc.cells.filter(c=>c.review?.length);
+ if(pending.length)return '待复核 '+pending.map(c=>c.id).join('、');
  return '蓝图基础检查通过，未验证源码或测试结果';
 }
 $('check').onclick=()=>say(check());
