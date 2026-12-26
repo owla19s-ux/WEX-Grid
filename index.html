@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WEX Grid · 架构蓝图</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px system-ui,"Microsoft YaHei",sans-serif;color:#202e44;background:#fff}
+header,.row,footer,.tools{display:flex;align-items:center;gap:9px}
+header{height:68px;padding:0 20px;border-bottom:1px solid #dae1ea}
+.brand{font-size:19px;letter-spacing:-.6px;white-space:nowrap}
+.brand span{color:#355bec}
+.logo{display:grid;grid-template-columns:12px 12px;gap:3px;margin-right:1px}
+.logo i{height:12px;background:#385fe9;border-radius:3px}
+.logo i:nth-child(2){transform:translate(2px,-2px);background:#81a2fc}
+button,input,textarea,select{font:inherit;color:inherit}
+button,select,input,textarea{border:1px solid #d6deea;border-radius:7px;background:white;padding:8px 11px}
+button{cursor:pointer;white-space:nowrap}
+button:hover{border-color:#496fea;color:#244bd5}
+button.primary,button.active{background:#355bea;color:white;border-color:#355bea}
+button:disabled{opacity:.5;cursor:default}
+#project{font-weight:600;min-width:90px;width:300px;margin-right:auto;margin-left:10px;border-color:transparent;border-left-color:#d6deea;border-radius:0;padding-left:18px}
+main{display:grid;grid-template-columns:1fr 322px;height:calc(100dvh - 68px)}
+#view{overflow:hidden;position:relative;touch-action:none;background:#f5f7fb radial-gradient(#ced7e5 .95px,transparent 1px) 0 0/20px 20px;cursor:grab}
+#world{position:absolute;transform-origin:0 0;left:0;top:0}
+svg{position:absolute;overflow:visible;pointer-events:none}
+.cell{position:absolute;width:218px;height:120px;text-align:left;border-radius:12px;padding:15px 17px;box-shadow:0 3px 7px #2439660b;display:flex;flex-direction:column;gap:9px;user-select:none;cursor:move}
+.cell b{font-size:17px}
+.cell b,.cell small{width:100%;overflow:hidden;text-overflow:ellipsis}
+.cell small{color:#65748a;font-size:13px}
+.cell.selected{outline:2px solid #365fe6;outline-offset:2px}
+.cell .row{width:100%;justify-content:space-between}
+code{font:600 13px monospace;color:#53637a}
+.tag{font-size:12px;padding:3px 8px;border-radius:5px}
+.tools,footer,#info{position:absolute;z-index:2;cursor:default}
+.tools{left:18px;top:18px}
+footer{bottom:18px;left:18px;background:white;border:1px solid #d6deea;border-radius:9px;padding:3px;gap:3px}
+footer button{border:0}
+#info{bottom:27px;right:20px;font-size:12px;color:#586982}
+aside{overflow:auto;padding:20px;border-left:1px solid #dae1ea}
+h2{font-size:16px;margin:0 auto 0 0}
+label{display:block;color:#56657d;font-size:13px;margin:15px 0 6px}
+aside input,textarea,aside select{display:block;width:100%;line-height:1.55}
+textarea{resize:vertical;min-height:62px}
+input:focus,textarea:focus{outline:2px solid #cadaff}
+hr{border:0;border-top:1px solid #e6ebf2;margin:20px 0 12px}
+#relations .row{font-size:13px;margin:8px 0}
+#relations button{margin-left:auto;padding:2px 7px}
+#msg{position:absolute;bottom:74px;left:18px;background:#20304e;color:white;padding:10px 14px;max-width:85%;border-radius:7px;pointer-events:none}
+#msg:empty{display:none}
+#remove{color:#ad3447;width:100%;margin-top:18px}
+p{font-size:13px;line-height:1.7;color:#667892}
+@media(max-width:850px){header{flex-wrap:wrap;height:auto;gap:5px;padding:10px}#project{width:45%}main{display:block;height:auto}#view{height:60dvh}#info{display:none}aside{border-top:1px solid #dae1ea}.tools{left:8px;top:8px}button{padding:7px}}
+</style>
+<header><div class="logo"><i></i><i></i><i></i><i></i></div><b class="brand">WEX <span>Grid</span></b>
+<input id="project" aria-label="项目名称" maxlength="100">
+<button id="empty">新建</button><button id="demo">示例</button><button id="open">导入 JSON</button>
+<input id="file" type="file" accept=".json" hidden><button id="save" class="primary">导出蓝图 ↓</button></header>
+<main>
+<section id="view">
+<div id="world"><svg width="1" height="1" id="edges"></svg></div>
+<div class="tools"><button id="add" class="primary">＋ 格子</button><button id="connect">↗ 连线</button><select id="kind" aria-label="关系类型"><option>依赖</option><option>包含</option><option>引用</option><option>禁止依赖</option></select><button id="check">检查</button></div>
+<footer><button id="minus">−</button><code id="percent"></code><button id="plus">＋</button><button id="fit">适配画布</button></footer>
+<div id="info"></div><div id="msg" role="status"></div></section>
+<aside><div class="row"><h2>格子属性</h2><code id="code"></code></div>
+<div id="fields">
+<label for="name">模块名称</label><input id="name" maxlength="100">
+<label for="status">施工状态</label><select id="status"><option>待开发</option><option>设计中</option><option>施工中</option><option>复核中</option><option>已验收</option><option>阻塞</option></select>
+<label for="purpose">职责</label><textarea id="purpose" maxlength="4000"></textarea>
+<label for="rules">约束与禁止事项</label><textarea id="rules" maxlength="4000"></textarea>
+<label for="accept">验收条件</label><textarea id="accept" maxlength="4000"></textarea>
+<label for="evidence">证据 · 提交与测试</label><textarea id="evidence" maxlength="4000"></textarea>
+<hr><b>关联格子</b><div id="relations"></div><button id="remove">删除格子</button></div>
+<p id="help">拖动格子调整位置，拖动空白处平移，滚轮缩放。箭头从使用方指向依赖方。浏览器只暂存一份草稿，请导出 JSON 留存。</p></aside>
+</main>
+<script id="sample" type="application/json">
+{
+  "format": "wex-grid/1",
+  "title": "WEX_Nexus · 通用内核",
+  "cells": [
+    {"id":"D-01","title":"工作流定义","status":"复核中","x":60,"y":80,"purpose":"描述输入、节点、端口和显式输出，分开表达数据绑定与执行顺序。","rules":"定义不能声明已获授权，也不能携带外部命令。","accept":"合法图可以往返序列化，未知字段被拒绝。","evidence":"0d66c8c · crates/nexus-workflow/tests/wire.rs"},
+    {"id":"D-02","title":"图编译器","status":"复核中","x":360,"y":80,"purpose":"解析类型化端口，检查环路并生成确定性的逻辑计划。","rules":"不能启动外部程序。保留重复读取，顺序边不传递数据。","accept":"乱序输入生成等价计划。拒绝环路、缺失端口和版本漂移。","evidence":"71752d3 · crates/nexus-workflow/tests/compile.rs"},
+    {"id":"D-03","title":"执行绑定","status":"待开发","x":660,"y":80,"purpose":"将逻辑计划绑定到实际提供者与资源版本。","rules":"编译成功不能代替审批。","accept":"撤权或实例替换后阻止旧计划执行。","evidence":""},
+    {"id":"E-01","title":"能力契约","status":"复核中","x":60,"y":320,"purpose":"登记能力、端口、读取行为和权限要求。","rules":"拒绝覆盖已登记契约。","accept":"未登记类型、重复端口和无权限的资源读取均被拒绝。","evidence":"6c29ec9 · crates/nexus-capability/tests/catalog.rs"},
+    {"id":"G-01","title":"类型与资源","status":"复核中","x":360,"y":320,"purpose":"提供稳定标识、类型版本及资源修订引用。","rules":"禁止依赖 HTTP 和具体实验系统。","accept":"不接受文件路径，类型版本与资源修订独立。","evidence":"130c5b1 · crates/nexus-core/tests/identity.rs"},
+    {"id":"C-02","title":"权限复核","status":"设计中","x":660,"y":320,"purpose":"按输入修订追踪数据来源，汇总每个资源的权限需求。","rules":"资源引用不构成授权。","accept":"同一资源不同修订独立复核，顺序边不能引入额外数据来源。","evidence":"c9fbb9a · 本地提交，待核对远端"}
+  ],
+  "links":[
+    {"from":"D-02","to":"D-01","kind":"依赖"},
+    {"from":"D-03","to":"D-02","kind":"依赖"},
+    {"from":"D-02","to":"E-01","kind":"依赖"},
+    {"from":"E-01","to":"G-01","kind":"依赖"},
+    {"from":"D-03","to":"C-02","kind":"依赖"},
+    {"from":"C-02","to":"G-01","kind":"依赖"}
+  ]
+}
+</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), view=$('view'), world=$('world');
+const fields={name:'title',status:'status',purpose:'purpose',rules:'rules',accept:'accept',evidence:'evidence'};
+const colors=['#64748b','#8364cc','#bd7116','#315ddd','#168362','#c14352'];
+const choices=id=>Array.from($(id).options,o=>o.value);
+const key='wex-grid.draft.v1',sample=()=>JSON.parse($('sample').textContent);
+let doc,selected,mode=false,tx=0,ty=0,z=1,drag,timer;
+function say(msg){clearTimeout(timer);$('msg').textContent=msg;timer=setTimeout(()=>$('msg').textContent='',5000)}
+function valid(d){
+ const ids=new Set(),seen=new Set(),str=(s,max)=>typeof s==='string'&&s.length<=max;
+ if(d?.format!=='wex-grid/1'||!str(d.title,100)||!Array.isArray(d.cells)||!Array.isArray(d.links)||d.cells.length>500||d.links.length>2000)return false;
+ for(const c of d.cells){
+  if(!c||!str(c.id,64)||!/^[a-zA-Z0-9_.-]+$/.test(c.id)||ids.has(c.id)||!str(c.title,100)||!choices('status').includes(c.status)||
+   !['purpose','rules','accept','evidence'].every(k=>str(c[k],4000))||![c.x,c.y].every(x=>Number.isFinite(x)&&Math.abs(x)<=100000))return false;
+  ids.add(c.id);
+ }
+ for(const l of d.links){
+  if(!l||!ids.has(l.from)||!ids.has(l.to)||l.from===l.to||!choices('kind').includes(l.kind))return false;
+  const k=[l.from,l.to,l.kind].join(':');if(seen.has(k))return false;seen.add(k);
+ }
+ return true;
+}
+function persist(){try{localStorage.setItem(key,JSON.stringify(doc))}catch{say('暂存不可用，请导出 JSON')}}
+const cell=id=>doc.cells.find(c=>c.id===id);
+const el=(name,text)=>{const item=document.createElement(name);item.textContent=text;return item};
+function diagram(){
+ const svg=$('edges');svg.replaceChildren();
+ const make=(type,attrs)=>{const e=document.createElementNS(svg.namespaceURI,type);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);svg.append(e);return e};
+ const index=new Map(doc.cells.map(c=>[c.id,c]));
+ for(const l of doc.links){
+  const a=index.get(l.from),b=index.get(l.to),dx=b.x-a.x,dy=b.y-a.y;
+  const t=1/Math.max(Math.abs(dx)/113,Math.abs(dy)/64);
+  if(t>=0.5)continue;
+  const x=a.x+109+dx*t,y=a.y+60+dy*t,X=b.x+109-dx*t,Y=b.y+60-dy*t;
+  const color=l.kind==='禁止依赖'?'#c14352':[l.from,l.to].includes(selected)?'#365fe6':'#8899b2';
+  make('line',{x1:x,y1:y,x2:X,y2:Y,stroke:color,'stroke-width':2});
+  make('path',{d:'M0 0L-10 -5L-10 5Z',fill:color,transform:'translate('+X+' '+Y+') rotate('+Math.atan2(dy,dx)*180/Math.PI+')'});
+  make('text',{x:(x+X)/2,y:(y+Y)/2+4,'text-anchor':'middle','font-size':12,fill:color,stroke:'#f5f7fb','stroke-width':6,'paint-order':'stroke'}).textContent=l.kind;
+ }
+ $('info').textContent=doc.cells.length+' 个格子   /   '+doc.links.length+' 条关系';
+}
+function draw(){
+ world.querySelectorAll('.cell').forEach(e=>e.remove());
+ for(const c of doc.cells){
+  const b=el('button','');b.className='cell'+(c.id===selected?' selected':'');b.dataset.id=c.id;
+  b.style.left=c.x+'px';b.style.top=c.y+'px';
+  const row=el('div','');row.className='row';
+  const tag=el('span',c.status);tag.className='tag';tag.style.color=colors[choices('status').indexOf(c.status)];tag.style.background=tag.style.color.replace('rgb(','rgba(').replace(')',',0.09)');
+  row.append(el('code',c.id),tag);b.append(row,el('b',c.title||'未命名'),el('small',c.purpose||'待填写职责'));
+  b.onclick=e=>{if(e.detail===0)choose(c.id)};world.append(b);
+ }
+ diagram();
+}
+function choose(id){
+ if(mode&&id&&id!==selected){
+  const link={from:selected,to:id,kind:$('kind').value};
+  if(doc.links.length>=2000||doc.links.some(l=>l.from===link.from&&l.to===id&&l.kind===link.kind))say('重复关系或超出上限');
+  else {doc.links.push(link);persist();say('已添加关系')}
+  id=selected;
+ }
+ mode=false;$('connect').classList.remove('active');selected=id;
+ const c=cell(id);$('fields').hidden=!c;$('connect').disabled=!c;$('code').textContent=id||'';
+ if(c){
+  for(const [k,p] of Object.entries(fields))$(k).value=c[p];
+  $('relations').replaceChildren();
+  for(const l of doc.links.filter(l=>l.from===id||l.to===id)){
+   const row=el('div',l.from+' → '+l.to+' · '+l.kind);row.className='row';
+   const del=el('button','移除');del.onclick=()=>{doc.links.splice(doc.links.indexOf(l),1);persist();choose(id)};
+   row.append(del);$('relations').append(row);
+  }
+ }
+ draw();
+}
+function move(){world.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';$('percent').textContent=Math.round(z*100)+'%'}
+function fit(){
+ const xs=doc.cells.map(c=>c.x),ys=doc.cells.map(c=>c.y);
+ if(!xs.length){tx=ty=0;z=1;move();return}
+ const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)+218-x,h=Math.max(...ys)+120-y;
+ z=Math.min(1.35,(view.clientWidth-60)/w,(view.clientHeight-160)/h);
+ tx=(view.clientWidth-w*z)/2-x*z;ty=(view.clientHeight-h*z)/2-y*z;move();
+}
+function zoom(f,x=view.clientWidth/2,y=view.clientHeight/2){
+ const next=Math.max(.05,Math.min(3,z*f));tx=x-(x-tx)*next/z;ty=y-(y-ty)*next/z;z=next;move();
+}
+$('plus').onclick=()=>zoom(1.2);$('minus').onclick=()=>zoom(1/1.2);$('fit').onclick=fit;
+view.onwheel=e=>{e.preventDefault();const box=view.getBoundingClientRect();zoom(e.deltaY>0?.9:1.1,e.clientX-box.left,e.clientY-box.top)};
+view.onpointerdown=e=>{
+ if(e.button!==0||e.target.closest('.tools,footer')||drag)return;
+ const b=e.target.closest('.cell'),c=cell(b?.dataset.id);
+ if(mode){choose(c?.id);return}
+ view.setPointerCapture(e.pointerId);
+ drag={id:e.pointerId,c,b,x:e.clientX,y:e.clientY,X:c?c.x:tx,Y:c?c.y:ty};
+};
+view.onpointermove=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const {c,b,x,y,X,Y}=drag,dx=e.clientX-x,dy=e.clientY-y;
+ if(c){
+  const clamp=n=>Math.max(-100000,Math.min(100000,Math.round(n)));
+  c.x=clamp(X+dx/z);c.y=clamp(Y+dy/z);
+  b.style.left=c.x+'px';b.style.top=c.y+'px';diagram();
+ }else{tx=X+dx;ty=Y+dy;move()}
+};
+view.onpointercancel=view.onpointerup=e=>{
+ if(!drag||e.pointerId!==drag.id)return;
+ if(drag.c){choose(drag.c.id);persist()}
+ drag=null;
+};
+for(const [k,p] of Object.entries(fields))$(k).oninput=()=>{cell(selected)[p]=$(k).value;draw();persist()};
+$('project').oninput=e=>{doc.title=e.target.value;persist()};
+$('connect').onclick=()=>{mode=!mode;$('connect').classList.toggle('active',mode);say(mode?'点击目标格子，按 Esc 取消':'')};
+document.onkeydown=e=>{if(e.key==='Escape'&&mode){choose(selected);say('')}};
+$('add').onclick=()=>{
+ if(doc.cells.length>=500)return say('最多 500 个格子');
+ const id='G-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(16);
+ if(cell(id))return say('编号冲突，请重试');
+ let x=Math.round((view.clientWidth/2-tx)/z-109),y=Math.round((view.clientHeight/2-ty)/z-60);
+ while(doc.cells.some(c=>Math.abs(c.x-x)<220&&Math.abs(c.y-y)<122))y+=146;
+ if(Math.abs(x)>100000||Math.abs(y)>100000)return say('超出坐标范围，请适配画布');
+ doc.cells.push({id,title:'新模块',x,y,status:'待开发',purpose:'',rules:'',accept:'',evidence:''});
+ mode=false;choose(id);fit();persist();$('name').select();
+};
+$('remove').onclick=()=>{
+ if(!confirm('删除该格子和相关连线？'))return;
+ doc.cells=doc.cells.filter(c=>c.id!==selected);
+ doc.links=doc.links.filter(l=>l.from!==selected&&l.to!==selected);choose(null);persist();
+};
+function load(data){
+ if(!valid(data))return say('无效蓝图，原草稿已保留');
+ if(doc&&!confirm('替换当前草稿？未导出的修改将丢失。'))return;
+ doc=data;mode=false;$('project').value=data.title;choose(data.cells[1]?.id||data.cells[0]?.id);fit();persist();say('');
+}
+$('empty').onclick=()=>load({format:'wex-grid/1',title:'新蓝图',cells:[],links:[]});
+$('demo').onclick=()=>load(sample());
+$('open').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{if(f.size>32000000)throw Error();load(JSON.parse(await f.text()))}catch{say('无效文件，原草稿已保留')}
+};
+$('save').onclick=()=>{
+ const a=el('a','');a.href=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}));
+ a.download='blueprint.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+};
+function check(){
+ for(const c of doc.cells){
+  if(!c.title.trim()||!c.purpose.trim()||!c.rules.trim()||!c.accept.trim())return c.id+' 缺少名称、职责、约束或验收条件';
+  if(c.status==='已验收'&&!c.evidence.trim())return c.id+' 缺少验收证据';
+ }
+ for(const l of doc.links)if(l.kind==='依赖'&&doc.links.some(r=>r.kind==='禁止依赖'&&r.from===l.from&&r.to===l.to))return l.from+' 与 '+l.to+' 的依赖约束冲突';
+ for(const kind of ['依赖','包含']){
+  const seen=new Set(),path=new Set();
+  function cycle(id){
+   if(path.has(id))return true;
+   if(seen.has(id))return false;
+   path.add(id);seen.add(id);
+   for(const l of doc.links)if(l.from===id&&l.kind===kind&&cycle(l.to))return true;
+   path.delete(id);return false;
+  }
+  for(const c of doc.cells)if(cycle(c.id))return kind+'存在环路，请检查 '+[...path].join(' → ');
+ }
+ return '蓝图基础检查通过，未验证源码或测试结果';
+}
+$('check').onclick=()=>say(check());
+let restored;
+try{restored=JSON.parse(localStorage.getItem(key))}catch{}
+load(valid(restored)?restored:sample());
+</script>
+</html>
