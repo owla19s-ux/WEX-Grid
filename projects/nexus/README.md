@@ -1,5 +1,7 @@
 # WEX_Nexus 架构蓝图 · 第一次试用
 
+[手机阅读 36 格草案](cells.md) · 对应修订 2，后续以 blueprint.json 为准。
+
 [完整画布截图](grid.png) · [可导入蓝图](blueprint.json) · [D-04 实际交接包](D-04-context.json)
 
 基线为 [nexus/readonly-prototype 的 71752d3](https://github.com/owla19s-ux/WEX_Nexus/tree/71752d3123053d76742739b935d0e42fffcc9c56)。分区和依赖表示维护边界及迁移前置条件，与 Rust 导入图有区别。依赖箭头从使用者指向所需模块，包含箭头从分区指向成员。冻结等级是建议初值。

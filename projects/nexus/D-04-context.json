@@ -1,7 +1,8 @@
 {
   "format": "wex-grid-context/1",
   "project": "WEX_Nexus · 71752d3 架构与迁移",
-  "revision": 1,
+  "globalRules": "以 Nexus 71752d3 为基线。仅只读，不改 SP 和前端，不开放业务写入。蓝图不授予执行权限，待复核内容须以代码与测试为准。",
+  "revision": 2,
   "focus": {
     "id": "D-04",
     "title": "旧组合兼容迁移",
@@ -41,7 +42,18 @@
         "evidence": "",
         "done": false
       }
-    ]
+    ],
+    "template": "模块",
+    "detail": {
+      "summary": "把现有线性配方和引用转换为 v1 图，先离线对照",
+      "inputs": "overview、命名引用、同源 join",
+      "outputs": "v1 图及新旧语义对照表",
+      "design": "先把读取、摘要、描述映射为三个节点。引用展开后保留来源身份，同源分支显式共用读取节点，按旧顺序导出。",
+      "actual": "旧配方编译与图编译分别存在，转换器待开发",
+      "gap": "待实现并验证 · 对照旧配方的输出类型、权限要求和读取次数",
+      "failure": "遇到环、未知策略或端口类型错误，在读取前拒绝并标明步骤。",
+      "decision": "先做离线差异测试，保留旧入口作为对照。"
+    }
   },
   "ancestors": [
     "D"
@@ -102,7 +114,16 @@
         "compositions.json"
       ],
       "task": "核对命名组合的实现与测试边界",
-      "resume": "在 71752d3 核对 src/composition.rs，验证：拒绝缺失引用与不匹配类型"
+      "resume": "在 71752d3 核对 src/composition.rs，验证：拒绝缺失引用与不匹配类型",
+      "template": "模块",
+      "detail": {
+        "summary": "展开引用并校验步骤类型和依赖",
+        "inputs": "配方声明、引用名",
+        "outputs": "展开后的有类型步骤",
+        "design": "先检查引用图再展开，保留原步骤顺序供迁移对照",
+        "actual": "composition::compile 构建配方目录",
+        "gap": "待补逐格测试证据 · 拒绝缺失引用与不匹配类型"
+      }
     },
     {
       "id": "B-03",
@@ -120,7 +141,16 @@
         "src/composition.rs"
       ],
       "task": "核对共享读取与报告的实现与测试边界",
-      "resume": "在 71752d3 核对 src/composition/organization.rs，验证：分支同源且报告保留输入次序"
+      "resume": "在 71752d3 核对 src/composition/organization.rs，验证：分支同源且报告保留输入次序",
+      "template": "模块",
+      "detail": {
+        "summary": "在一次观察上生成多个说明和有序报告",
+        "inputs": "一次读取与多个分支",
+        "outputs": "有序分支结果",
+        "design": "读取节点显式扇出，汇集时按声明顺序组装",
+        "actual": "已有共享读取和报告组合",
+        "gap": "待补逐格测试证据 · 分支同源且报告保留输入次序"
+      }
     },
     {
       "id": "D",
@@ -137,7 +167,16 @@
         "crates/nexus-workflow/Cargo.toml"
       ],
       "task": "核对工作流与迁移的实现与测试边界",
-      "resume": "在 71752d3 核对 crates/nexus-workflow/Cargo.toml，验证：实验比较和表格聚合共享编译器"
+      "resume": "在 71752d3 核对 crates/nexus-workflow/Cargo.toml，验证：实验比较和表格聚合共享编译器",
+      "template": "模块",
+      "detail": {
+        "summary": "用类型化图表达不同领域的逻辑工作流",
+        "inputs": "工作流声明与能力目录",
+        "outputs": "确定性逻辑计划",
+        "design": "先离线编译并比较旧语义，执行绑定单独设计",
+        "actual": "已有定义与编译，尚未贯通执行",
+        "gap": "待补逐格测试证据 · 实验比较和表格聚合共享编译器"
+      }
     },
     {
       "id": "D-02",
@@ -156,7 +195,16 @@
         "crates/nexus-workflow/tests/common/mod.rs"
       ],
       "task": "核对图编译器的实现与测试边界",
-      "resume": "在 71752d3 核对 crates/nexus-workflow/src/compiler.rs，验证：环、悬空端口、版本漂移和超限均拒绝"
+      "resume": "在 71752d3 核对 crates/nexus-workflow/src/compiler.rs，验证：环、悬空端口、版本漂移和超限均拒绝",
+      "template": "模块",
+      "detail": {
+        "summary": "解析端口并确定性排序，输出逻辑计划",
+        "inputs": "定义和端口契约",
+        "outputs": "有序逻辑节点",
+        "design": "检查引用与端口类型，对同时就绪的节点稳定排序",
+        "actual": "已有逻辑图编译器",
+        "gap": "待补逐格测试证据 · 环、悬空端口、版本漂移和超限均拒绝"
+      }
     },
     {
       "id": "D-05",
@@ -171,7 +219,16 @@
       "freeze": "L0",
       "paths": [],
       "task": "设计并验证顺序批次迁移",
-      "resume": "先补合成拒绝用例，再验证：A、B、A 保留三次观察，B 失败后不再启动 A"
+      "resume": "先补合成拒绝用例，再验证：A、B、A 保留三次观察，B 失败后不再启动 A",
+      "template": "模块",
+      "detail": {
+        "summary": "把批准方案的每个位置表示为独立节点",
+        "inputs": "已批准的调用列表",
+        "outputs": "每个位置独立的节点",
+        "design": "用原位置生成节点标识，仅用顺序边串联，保留重复读取",
+        "actual": "已有顺序执行路径，尚未迁移至图",
+        "gap": "待实现并验证 · A、B、A 保留三次观察，B 失败后不再启动 A"
+      }
     }
   ],
   "projectCheck": "蓝图基础检查通过，未验证源码或测试结果",
