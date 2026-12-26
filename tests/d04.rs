@@ -463,3 +463,65 @@ fn compiled_plan_retains_recipe_revision() {
     compare_composite(&before["outer"]);
     compare_composite(&after["outer"]);
 }
+
+#[test]
+fn published_snapshot_invalidates_only_changed_plans_even_after_restore() {
+    use crate::workspace::Runtime;
+    let catalog = |label: &str| {
+        let definitions = json!([
+            {"id":"keep","label":"fixed","steps":["read-counts","summarize","describe"]},
+            {"id":"leaf","label":label,"steps":["read-counts","summarize","exceptions"]},
+            {"id":"report","label":"R","steps":[{"organize":"report","inputs":["leaf","keep"]}]},
+            {"id":"bundle","label":"B","steps":[{"join":["report","keep"]}]}
+        ]);
+        compile(&serde_json::to_vec(&definitions).unwrap()).unwrap()
+    };
+    let runtime = Runtime::new(vec![], catalog("initial")).unwrap();
+    let snapshot = || {
+        runtime
+            .plan_snapshot(["keep", "leaf", "report", "bundle"].into_iter())
+            .unwrap()
+    };
+    let initial = snapshot();
+    let (catalog0, graph0, labels0) = convert(&initial.recipes["bundle"]).unwrap();
+    let plan0 = nexus_workflow::compile(&graph0, &catalog0).unwrap();
+    assert!(!runtime.publish(catalog("initial")).unwrap());
+    let mut previous = initial.recipes.clone();
+    for label in ["changed", "initial"] {
+        assert!(runtime.publish(catalog(label)).unwrap());
+        let current = snapshot();
+        {
+            let guard = runtime.validate_registry(&initial).unwrap();
+            assert!(Runtime::validate_recipe(&guard, &initial.recipes["keep"]).is_ok());
+            assert_eq!(
+                initial.recipes["keep"].revision,
+                current.recipes["keep"].revision
+            );
+            for key in ["leaf", "report", "bundle"] {
+                for stale in [&initial.recipes[key], &previous[key]] {
+                    assert!(Runtime::validate_recipe(&guard, stale).is_err());
+                    assert_ne!(stale.revision, current.recipes[key].revision);
+                }
+                assert!(Runtime::validate_recipe(&guard, &current.recipes[key]).is_ok());
+            }
+        }
+        let bundle = &current.recipes["bundle"];
+        let (contracts, graph, labels) = convert(bundle).unwrap();
+        let plan = nexus_workflow::compile(&graph, &contracts).unwrap();
+        assert_eq!(plan.revision().as_str(), bundle.revision);
+        assert_eq!(labels0.bind(&plan), Err("presentation mismatch"));
+        assert_eq!(labels.bind(&plan0), Err("presentation mismatch"));
+        assert_eq!(
+            labels.bind(&plan).unwrap() == labels0.bind(&plan0).unwrap(),
+            label == "initial"
+        );
+        let receipt = json!(bundle.receipt());
+        for key in ["leaf", "report", "keep"] {
+            assert_eq!(
+                receipt["dependencies"][key]["revision"],
+                current.recipes[key].revision
+            );
+        }
+        previous = current.recipes;
+    }
+}
