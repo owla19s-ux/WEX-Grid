@@ -316,25 +316,25 @@
 
 把现有线性配方和引用转换为 v1 图，先离线对照
 
-**目标**　overview 以 run 为资源输入。read-counts 读取并输出 counts，summarize 转为 summary，describe 转为 description。首步要求 read-counts，后两步均为纯计算且各自要求 progress。按旧签名逐项核对，并比较权限并集。
+**目标**　overview 以 run 为资源输入。read-counts 读取并输出 counts，summarize 转为 summary，describe 转为 description。首步要求 read-counts，后两步均为纯计算且各自要求 progress。按旧签名逐项核对，并比较权限并集。 同源 join 共用读取和摘要。每个分支独立建节点并按原名导出，即使操作相同也不合并。join 按名称取值，report 才按声明顺序拼接。
 
-**现状**　Grid 临时副本中，旧 compile 展开引用，plan_key 提供线性步骤，v1 编译器校验端口。overview、brief、exceptions 与两条引用样例均为一个 Read 节点，末端类型为 description。
+**现状**　Grid 临时副本中，旧 compile 展开引用，plan_key 提供线性步骤，v1 编译器校验端口。overview、brief、exceptions 与两条引用样例均为一个 Read 节点，末端类型为 description。 两种读取契约、引用和同操作分支共三种组合，各测失败数 0 和 2。按编译后的边执行，6 次均只调用一次合成来源，权限并集、摘要、分支文本和元数据与旧实现一致。
 
-**拒绝条件**　旧编译器拒绝未知组织策略。v1 对逆向顺序边报 Cycle，对 counts 直连 describe 报 TypeMismatch。转换器拒绝非线性策略，禁止静默丢弃分支。
+**拒绝条件**　旧编译器拒绝混合读取契约和未知策略。v1 拒绝环和类型错误。离线适配器拒绝 report 与含 report 的 join。
 
-**差距**　当前拒绝 join。尚未验证真实调用次数、输出内容、生产修订绑定和 HTTP 授权回归。测试适配器的 fixture 修订仅供样例使用。
+**差距**　只验证合成来源和临时测试执行器。生产修订绑定、真实来源、嵌套报告和新图授权执行未验证。
 
 **约束**　不增加任意图 HTTP 入口，不替换现有授权执行路径。保持共享读取语义，禁止改写 SP 或前端。遇到未支持的策略必须明确拒绝。
 
-**证据**　Grid tests/d04.rs × Nexus 71752d3，离线 3 项通过。仅测试适配器，无服务端交付。
+**证据**　Grid tests/d04.rs × Nexus 71752d3，6 项离线测试通过。原版 tests/readonly.py 44 项通过，未接入新图。
 
-**接手**　先在 Grid 根目录运行 python tests/d04.py ../nexus，确认 3 项通过。复用 expand_reference_but_reject_join 的 pair，先证明当前拒绝，再构造共享读取与摘要、分别生成 describe 和 exceptions 的图。用计数替身验证仅一次读取，异源分支须拒绝。若分支次序或权限不一致，停止迁移。
+**接手**　在 Grid 执行 python tests/d04.py ../nexus，先复核 6 项。用 report 的输入 [brief,exceptions] 和 [exceptions,brief] 产生不同文本，逐行对照旧输出。保留 join 的按名导出和同源单次读取。嵌套报告未通过前继续明确拒绝。
 
 - [x] overview 的结果类型和所需权限与旧实现一致
 
-- [ ] 引用展开后不额外读取，同源 join 共享一次观察
+- [x] 引用展开后不额外读取，同源 join 共享一次观察
 
-- [ ] 类型不匹配、环和未知策略在开启来源前拒绝
+- [x] 类型不匹配、环和未知策略在开启来源前拒绝
 
 - [ ] 旧 HTTP 请求、审批、撤权、重复位置语义回归通过
 

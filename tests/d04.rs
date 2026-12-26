@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 
 fn convert(recipe: &Recipe) -> Result<(Catalog, Workflow), &'static str> {
     let (strategy, steps, branches) = recipe.plan_key();
-    if strategy != "linear" || !branches.is_empty() {
+    if !matches!(strategy, "linear" | "join") {
         return Err("unsupported organization");
     }
     let mut catalog = Catalog::default();
@@ -41,15 +41,39 @@ fn convert(recipe: &Recipe) -> Result<(Catalog, Workflow), &'static str> {
         from = output(id, "value");
     }
     let last = nodes.last().ok_or("empty")?.id.clone();
+    let mut outputs = vec![export("result", last.as_str(), "value")];
+    if strategy == "join" {
+        outputs.clear();
+        let mut registered = BTreeSet::new();
+        for (index, (key, branch)) in branches.into_iter().enumerate() {
+            let op = match branch {
+                super::TextOutput::Step(Step::Describe) => "describe",
+                super::TextOutput::Step(Step::Exceptions) => "exceptions",
+                _ => return Err("unsupported branch"),
+            };
+            if registered.insert(op) {
+                let mut cap =
+                    contract(op, &[("arg", "summary")], &[("value", "description")], None);
+                cap.permissions.insert(n("progress"));
+                catalog
+                    .register(cap)
+                    .map_err(|_| "invalid branch contract")?;
+            }
+            let id = format!("branch{index}");
+            nodes.push(node(&id, op, vec![("arg", output(last.as_str(), "value"))]));
+            let key = nexus_core::Name::new(key).map_err(|_| "invalid export")?;
+            outputs.push(export(key.as_str(), &id, "value"));
+        }
+    }
     Ok((
         catalog,
         Workflow {
             format: Format::V1,
-            id: n(&recipe.id),
+            id: nexus_core::Name::new(recipe.id.clone()).map_err(|_| "invalid recipe id")?,
             revision: n("fixture"),
             inputs: vec![port("run", "run")],
             nodes,
-            outputs: vec![export("result", last.as_str(), "value")],
+            outputs,
         },
     ))
 }
@@ -100,7 +124,7 @@ fn shipped_recipes() {
 }
 
 #[test]
-fn expand_reference_but_reject_join() {
+fn shared_reference_join() {
     let recipes = compile(
         br#"[
     {"id":"base","label":"base","steps":["read-counts","summarize"]},
@@ -112,10 +136,7 @@ fn expand_reference_but_reject_join() {
     .unwrap();
     compare(&recipes["a"]);
     compare(&recipes["b"]);
-    assert!(matches!(
-        convert(&recipes["pair"]),
-        Err("unsupported organization")
-    ));
+    compare_join(&recipes["pair"]);
 }
 
 #[test]
@@ -137,4 +158,128 @@ fn bad_edges_fail_before_execution() {
         nexus_workflow::compile(&graph, &catalog),
         Err(nexus_workflow::Error::TypeMismatch(..))
     ));
+}
+
+// Execute only the fixture contracts, following compiled data edges. Each
+// provider call changes the observation so duplicate reads cannot go unnoticed.
+fn reading(calls: &mut usize, failed: u64) -> crate::source::Reading {
+    *calls += 1;
+    crate::source::Reading {
+        source: "fixture".into(),
+        scope: crate::source::Scope::Whole,
+        counts: crate::progress::Counts {
+            total: 10,
+            completed: 5,
+            failed,
+            interrupted: 0,
+        },
+        read_at_ms: *calls as u128,
+        finished: Some(false),
+    }
+}
+
+fn compare_join(recipe: &Recipe) {
+    use nexus_workflow::Source;
+    use std::collections::BTreeMap;
+    let (catalog, graph) = convert(recipe).unwrap();
+    let plan = nexus_workflow::compile(&graph, &catalog).unwrap();
+    let expected: BTreeSet<String> = serde_json::from_value(json!(recipe.permissions())).unwrap();
+    let rights: BTreeSet<_> = plan
+        .steps()
+        .iter()
+        .flat_map(|s| s.contract.permissions.iter().map(|p| p.as_str().to_owned()))
+        .collect();
+    assert_eq!(rights, expected);
+    for failed in [0, 2] {
+        let mut baseline_calls = 0;
+        let old = super::compute(reading(&mut baseline_calls, failed), false).unwrap();
+        let expected = super::render(old, Some(recipe)).unwrap();
+        let mut calls = 0;
+        let mut reads = BTreeMap::new();
+        let mut summaries = BTreeMap::new();
+        let mut texts = BTreeMap::new();
+        for step in plan.steps() {
+            let source = &step.inputs[&n("arg")];
+            let op = step.contract.id.name.as_str();
+            match source {
+                Source::Input { input } => {
+                    assert_eq!(input, &n("run"));
+                    assert_eq!(json!(op), json!(recipe.plan_key().1[0]));
+                    reads.insert(step.id.clone(), reading(&mut calls, failed));
+                }
+                Source::Output(out) => {
+                    assert_eq!(out.port, n("value"));
+                    if op == "summarize" {
+                        let value =
+                            super::compute(reads.remove(&out.node).unwrap(), false).unwrap();
+                        summaries.insert(step.id.clone(), value);
+                    } else {
+                        let summary = summaries[&out.node].summary.as_ref().unwrap();
+                        let text = match op {
+                            "describe" => summary.describe(),
+                            "exceptions" => summary.exceptions(),
+                            _ => panic!("unexpected contract"),
+                        };
+                        texts.insert(step.id.clone(), text);
+                    }
+                }
+            }
+        }
+        assert_eq!(calls, 1);
+        assert_eq!(summaries.len(), 1);
+        let computed = summaries.into_values().next().unwrap();
+        let mut actual = super::render(computed, None).unwrap();
+        let mut branches = BTreeMap::new();
+        for (key, export) in plan.outputs() {
+            assert_eq!(export.ty, ty("description"));
+            branches.insert(key.as_str(), texts.remove(&export.from.node).unwrap());
+        }
+        assert!(texts.is_empty());
+        actual["branches"] = json!(branches);
+        assert_eq!(actual, expected);
+    }
+}
+
+#[test]
+fn repeated_operation_keeps_distinct_branch_names() {
+    let recipes = compile(
+        br#"[
+      {"id":"a","label":"a","steps":["read-counts","summarize","describe"]},
+      {"id":"b","label":"b","steps":[{"use":"a"}]},
+      {"id":"pair","label":"pair","steps":[{"join":["b","a"]}]},
+      {"id":"report","label":"report","steps":[{"organize":"report","inputs":["b","a"]}]},
+      {"id":"nested","label":"nested","steps":[{"join":["report","a"]}]}
+    ]"#,
+    )
+    .unwrap();
+    compare_join(&recipes["pair"]);
+    assert!(matches!(
+        convert(&recipes["nested"]),
+        Err("unsupported branch")
+    ));
+    assert!(matches!(
+        convert(&recipes["report"]),
+        Err("unsupported organization")
+    ));
+}
+
+#[test]
+fn reject_mixed_reads_before_planning() {
+    let mut defs: serde_json::Value =
+        serde_json::from_slice(include_bytes!("../../compositions.json")).unwrap();
+    defs.as_array_mut()
+        .unwrap()
+        .push(json!({"id":"pair","label":"pair","steps":[{"join":["overview","brief"]}]}));
+    assert!(compile(&serde_json::to_vec(&defs).unwrap()).is_err());
+}
+
+#[test]
+fn research_status_join() {
+    let mut defs: serde_json::Value =
+        serde_json::from_slice(include_bytes!("../../compositions.json")).unwrap();
+    defs.as_array_mut()
+        .unwrap()
+        .push(json!({"id":"pair","label":"pair","steps":[{"join":["exceptions","brief"]}]}));
+    let recipes = compile(&serde_json::to_vec(&defs).unwrap()).unwrap();
+    compare_join(&recipes["pair"]);
 }

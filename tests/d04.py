@@ -20,5 +20,5 @@ with tempfile.TemporaryDirectory() as folder:
                    cwd=root, check=True, stdout=subprocess.PIPE, text=True, env={**os.environ, "CARGO_TARGET_DIR":
                        os.environ.get("CARGO_TARGET_DIR", str(root / "target"))})
     print(result.stdout)
-    if "test result: ok. 3 passed;" not in result.stdout:
-        raise SystemExit("Expected three D-04 tests")
+    if "test result: ok. 6 passed;" not in result.stdout:
+        raise SystemExit("Expected six D-04 tests")
