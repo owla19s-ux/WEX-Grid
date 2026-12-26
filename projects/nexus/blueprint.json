@@ -1,7 +1,7 @@
 {
   "format": "wex-grid/1",
   "title": "WEX_Nexus · 71752d3 架构与迁移",
-  "revision": 4,
+  "revision": 5,
   "cells": [
     {
       "id": "A",
@@ -597,11 +597,11 @@
       "purpose": "把现有线性配方和引用转换为 v1 图，先离线对照",
       "rules": "不增加任意图 HTTP 入口，不替换现有授权执行路径。保持共享读取语义，禁止改写 SP 或前端。遇到未支持的策略必须明确拒绝。",
       "accept": "对照旧配方的输出类型、权限要求和读取次数",
-      "evidence": "Grid tests/d04.rs × Nexus 71752d3，6 项离线测试通过。原版 tests/readonly.py 44 项通过，未接入新图。",
+      "evidence": "Grid e87692f、aee5609、b1806d3 对照 Nexus 71752d3，9 项离线测试通过。原版 HTTP 44 项通过，未接入新图。",
       "freeze": "L0",
       "paths": [],
-      "task": "P0 · 离线对照有序 report 与嵌套分支",
-      "resume": "在 Grid 执行 python tests/d04.py ../nexus，先复核 6 项。用 report 的输入 [brief,exceptions] 和 [exceptions,brief] 产生不同文本，逐行对照旧输出。保留 join 的按名导出和同源单次读取。嵌套报告未通过前继续明确拒绝。",
+      "task": "P0 · 验证报告元数据与图的版本一致性",
+      "resume": "先运行 python tests/d04.py ../nexus 复核 9 项。以 compiled_plan_retains_recipe_revision 为起点，将旧标签表与新图交叉配对，要求在读取前拒绝。再验证发布时无关配方保留修订，变更后恢复原文也不能复用旧批准。",
       "criteria": [
         {
           "id": "AC-1",
@@ -631,12 +631,12 @@
       "template": "模块",
       "detail": {
         "summary": "把现有线性配方和引用转换为 v1 图，先离线对照",
-        "inputs": "overview、命名引用、同源 join",
+        "inputs": "线性配方、命名引用、同源 join、有序 report 和嵌套报告",
         "outputs": "v1 图及新旧语义对照表",
-        "design": "overview 以 run 为资源输入。read-counts 读取并输出 counts，summarize 转为 summary，describe 转为 description。首步要求 read-counts，后两步均为纯计算且各自要求 progress。按旧签名逐项核对，并比较权限并集。 同源 join 共用读取和摘要。每个分支独立建节点并按原名导出，即使操作相同也不合并。join 按名称取值，report 才按声明顺序拼接。",
-        "actual": "Grid 临时副本中，旧 compile 展开引用，plan_key 提供线性步骤，v1 编译器校验端口。overview、brief、exceptions 与两条引用样例均为一个 Read 节点，末端类型为 description。 两种读取契约、引用和同操作分支共三种组合，各测失败数 0 和 2。按编译后的边执行，6 次均只调用一次合成来源，权限并集、摘要、分支文本和元数据与旧实现一致。",
-        "gap": "只验证合成来源和临时测试执行器。生产修订绑定、真实来源、嵌套报告和新图授权执行未验证。",
-        "failure": "旧编译器拒绝混合读取契约和未知策略。v1 拒绝环和类型错误。离线适配器拒绝 report 与含 report 的 join。",
+        "design": "overview 以 run 为资源输入。read-counts 读取并输出 counts，summarize 转为 summary，describe 转为 description。首步要求 read-counts，后两步均为纯计算且各自要求 progress。按旧签名逐项核对，并比较权限并集。 同源 join 共用读取和摘要。每个分支独立建节点并按原名导出，即使操作相同也不合并。join 按名称取值，report 才按声明顺序拼接。 报告按位置绑定输入端口，标签作为展示数据保存。嵌套分支按出现位置展开，共享同一次观察和摘要。",
+        "actual": "Grid 临时副本中，旧 compile 展开引用，plan_key 提供线性步骤，v1 编译器校验端口。overview、brief、exceptions 与两条引用样例均为一个 Read 节点，末端类型为 description。 两种读取契约、引用和同操作分支共三种组合，各测失败数 0 和 2。按编译后的边执行，6 次均只调用一次合成来源，权限并集、摘要、分支文本和元数据与旧实现一致。 反转节点和绑定列表后，正序、逆序和嵌套报告仍与原版输出一致。编译计划保留原配方修订号，测试覆盖叶子标签变化前后两份独立编译结果。",
+        "gap": "测试执行器另存标签表，尚未验证图与标签表错配时的拒绝逻辑。未接入生产审批、热更新或真实来源。",
+        "failure": "旧编译器拒绝未知策略和混合读取契约，包括嵌套报告混用来源。v1 拒绝环和类型错误。",
         "decision": "先做离线差异测试，保留旧入口作为对照。"
       }
     },
@@ -1399,6 +1399,12 @@
       "id": "D-04",
       "what": "验证同源 join 的读取次数、权限和输出",
       "at": "2026-12-26T10:02:20.056757+00:00"
+    },
+    {
+      "revision": 5,
+      "id": "D-04",
+      "what": "验证报告顺序、嵌套和修订传递",
+      "at": "2026-12-26T10:12:56.413135+00:00"
     }
   ],
   "globalRules": "以 Nexus 71752d3 为基线。仅只读，不改 SP 和前端，不开放业务写入。蓝图不授予执行权限，待复核内容须以代码与测试为准。"

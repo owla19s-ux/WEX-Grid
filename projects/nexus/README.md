@@ -1,6 +1,6 @@
 # WEX_Nexus 架构蓝图 · 第一次试用
 
-[手机阅读 36 格草案](cells.md) · 对应修订 4，后续以 blueprint.json 为准。
+[手机阅读 36 格草案](cells.md) · 对应修订 5，后续以 blueprint.json 为准。
 
 [完整画布截图](grid.png) · [可导入蓝图](blueprint.json) · [D-04 实际交接包](D-04-context.json)
 
@@ -21,7 +21,7 @@
 
 ## D-04 离线验证
 
-[查看接手记录](cells.md#d-04-旧组合兼容迁移--设计中)。在 Grid 根目录对可信 Nexus 仓库运行 `python tests/d04.py ../nexus`。需要 Git、tar、Rust 和已缓存的 Cargo 依赖。脚本只在临时归档中加入测试模块与开发依赖，固定使用 71752d3。六项测试覆盖线性配方、引用、同源 join 与拒绝路径。计数替身仅用于离线对照。下一步验证有序 report。
+[查看接手记录](cells.md#d-04-旧组合兼容迁移--设计中)。在 Grid 根目录对可信 Nexus 仓库运行 `python tests/d04.py ../nexus`。需要 Git、tar、Rust 和已缓存的 Cargo 依赖。脚本只在临时归档中加入测试模块与开发依赖，固定使用 71752d3。九项测试覆盖线性配方、引用、同源 join、有序与嵌套 report、修订传递和拒绝路径。计数替身仅用于离线对照。下一步验证图与标签表错配时的拒绝逻辑。
 
 已从 overview 生成只用于对照的 v1 逻辑图。直接依赖 B-02、B-03、D-02。可独立于未推送的 C-02 开始。后续 D-05 还需要 D-03 的实际绑定和 C-05 的一次性执行保护。
 
