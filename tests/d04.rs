@@ -12,6 +12,19 @@ use std::collections::{BTreeMap, BTreeSet};
 
 // Fixture-only formatting metadata. Labels are data, never port identifiers.
 type Reports = BTreeMap<Name, Vec<String>>;
+struct Presentation {
+    recipe: Name,
+    revision: Name,
+    labels: Reports,
+}
+impl Presentation {
+    fn bind(&self, plan: &nexus_workflow::Plan<'_>) -> Result<&Reports, &'static str> {
+        if plan.id() != &self.recipe || plan.revision() != &self.revision {
+            return Err("presentation mismatch");
+        }
+        Ok(&self.labels)
+    }
+}
 fn add_report(
     catalog: &mut Catalog,
     nodes: &mut Vec<nexus_workflow::Node>,
@@ -71,7 +84,7 @@ fn add_branch(
     Ok(id)
 }
 
-fn convert(recipe: &Recipe) -> Result<(Catalog, Workflow, Reports), &'static str> {
+fn convert(recipe: &Recipe) -> Result<(Catalog, Workflow, Presentation), &'static str> {
     let (strategy, steps, branches) = recipe.plan_key();
     if !matches!(strategy, "linear" | "join" | "report") {
         return Err("unsupported organization");
@@ -131,17 +144,23 @@ fn convert(recipe: &Recipe) -> Result<(Catalog, Workflow, Reports), &'static str
             outputs.push(export("result", &id, "value"));
         }
     }
+    let recipe_id = Name::new(recipe.id.clone()).map_err(|_| "invalid recipe id")?;
+    let revision = Name::new(recipe.revision.clone()).map_err(|_| "invalid revision")?;
     Ok((
         catalog,
         Workflow {
             format: Format::V1,
-            id: nexus_core::Name::new(recipe.id.clone()).map_err(|_| "invalid recipe id")?,
-            revision: Name::new(recipe.revision.clone()).map_err(|_| "invalid revision")?,
+            id: recipe_id.clone(),
+            revision: revision.clone(),
             inputs: vec![port("run", "run")],
             nodes,
             outputs,
         },
-        reports,
+        Presentation {
+            recipe: recipe_id,
+            revision,
+            labels: reports,
+        },
     ))
 }
 
@@ -254,6 +273,7 @@ fn compare_composite(recipe: &Recipe) {
         node.inputs.reverse();
     }
     let plan = nexus_workflow::compile(&graph, &catalog).unwrap();
+    let reports = reports.bind(&plan).unwrap();
     let expected: BTreeSet<String> = serde_json::from_value(json!(recipe.permissions())).unwrap();
     let rights: BTreeSet<_> = plan
         .steps()
@@ -433,7 +453,13 @@ fn compiled_plan_retains_recipe_revision() {
     let new = nexus_workflow::compile(&new_graph, &new_catalog).unwrap();
     assert_eq!(new.revision().as_str(), after["outer"].revision);
     assert_ne!(old.revision(), new.revision());
-    assert_ne!(labels, new_labels);
+    assert_ne!(labels.bind(&old).unwrap(), new_labels.bind(&new).unwrap());
+    assert_eq!(labels.bind(&new), Err("presentation mismatch"));
+    assert_eq!(new_labels.bind(&old), Err("presentation mismatch"));
+    let mut other = graph.clone();
+    other.id = n("other");
+    let different = nexus_workflow::compile(&other, &catalog).unwrap();
+    assert_eq!(labels.bind(&different), Err("presentation mismatch"));
     compare_composite(&before["outer"]);
     compare_composite(&after["outer"]);
 }
