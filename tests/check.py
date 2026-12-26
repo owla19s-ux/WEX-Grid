@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=shutil.which("chromium"))
-    tab = browser.new_page(viewport={"width": 1360, "height": 820})
+    tab = browser.new_context(viewport={"width": 1360, "height": 820}).new_page()
     tab.set_default_timeout(3000)
     errors = []
     tab.on("pageerror", lambda e: errors.append(str(e)))
@@ -66,5 +66,39 @@ with sync_playwright() as p:
     tab.set_viewport_size({"width":390,"height":844})
     click("#fit")
     assert tab.locator(".cell").count() == 6
+    # A stale tab must not replace a more recent draft on edit or reload.
+    key = "wex-grid.draft.v1"
+    other = tab.context.new_page()
+    other.goto(tab.url)
+    tab.fill("#project", "最新蓝图")
+    other.fill("#project", "较早的窗口")
+    read = lambda: tab.evaluate("k=>localStorage.getItem(k)", key)
+    assert json.loads(read())["title"] == "最新蓝图"
+    assert "其他" in other.inner_text("#warning")
+    other.close()
+    tab.evaluate("k=>localStorage.setItem(k,'broken')", key)
+    tab.reload()
+    assert read() == "broken"
+    assert "损坏" in tab.inner_text("#warning")
+    click("#recover")
+    assert json.loads(read())["format"] == "wex-grid/1"
+    tab.add_init_script("Storage.prototype.setItem=()=>{throw new Error('quota')}")
+    tab.reload()
+    tab.fill("#project", "未保存")
+    assert "导出" in tab.inner_text("#warning")
+    assert json.loads(read())["title"] != "未保存"
+    with tab.expect_download() as download:
+        click("#save")
+    assert json.loads(download.value.path().read_text())["title"] == "未保存"
+    phone = browser.new_page(viewport={"width":390,"height":844},has_touch=True,is_mobile=True)
+    phone.goto(tab.url)
+    phone.select_option("#jump", "G-01")
+    assert phone.inner_text("#code") == "G-01"
+    focus = phone.locator('[data-id="G-01"]').bounding_box()
+    assert focus["width"] >= 210 and focus["x"] >= 0 and focus["x"]+focus["width"] <= 390
+    phone.tap("#connect")
+    phone.select_option("#jump","D-01")
+    assert "7 条关系" in phone.inner_text("#info")
+    phone.close()
     assert not errors, errors
     browser.close()

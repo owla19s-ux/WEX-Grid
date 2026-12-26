@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
 <title>WEX Grid · 架构蓝图</title>
 <style>
 *{box-sizing:border-box}
@@ -51,6 +52,11 @@ hr{border:0;border-top:1px solid #e6ebf2;margin:20px 0 12px}
 #remove{color:#ad3447;width:100%;margin-top:18px}
 p{font-size:13px;line-height:1.7;color:#667892}
 @media(max-width:850px){header{flex-wrap:wrap;height:auto;gap:5px;padding:10px}#project{width:45%}main{display:block;height:auto}#view{height:60dvh}#info{display:none}aside{border-top:1px solid #dae1ea}.tools{left:8px;top:8px}button{padding:7px}}
+#jump{margin:14px 0 6px}
+#alert{position:absolute;z-index:3;bottom:75px;left:10px;right:10px;background:#fff4db;border:1px solid #daa641;border-radius:8px;padding:9px;font-size:13px}
+#recover{margin-left:6px;padding:4px}
+#msg{bottom:12px;z-index:4}
+@media(max-width:500px){#project{flex:1 1 46%;min-width:110px;margin:0;padding-left:10px}#empty{margin-left:auto}.tools{gap:4px}.tools select{max-width:95px;padding:8px 4px}}
 </style>
 <header><div class="logo"><i></i><i></i><i></i><i></i></div><b class="brand">WEX <span>Grid</span></b>
 <input id="project" aria-label="项目名称" maxlength="100">
@@ -61,9 +67,9 @@ p{font-size:13px;line-height:1.7;color:#667892}
 <div id="world"><svg width="1" height="1" id="edges"></svg></div>
 <div class="tools"><button id="add" class="primary">＋ 格子</button><button id="connect">↗ 连线</button><select id="kind" aria-label="关系类型"><option>依赖</option><option>包含</option><option>引用</option><option>禁止依赖</option></select><button id="check">检查</button></div>
 <footer><button id="minus">−</button><code id="percent"></code><button id="plus">＋</button><button id="fit">适配画布</button></footer>
-<div id="info"></div><div id="msg" role="status"></div></section>
+<div id="alert" role="alert" hidden><span id="warning"></span><button id="recover" hidden>重置暂存</button></div><div id="info"></div><div id="msg" role="status"></div></section>
 <aside><div class="row"><h2>格子属性</h2><code id="code"></code></div>
-<div id="fields">
+<select id="jump" aria-label="定位格子"></select><div id="fields">
 <label for="name">模块名称</label><input id="name" maxlength="100">
 <label for="status">施工状态</label><select id="status"><option>待开发</option><option>设计中</option><option>施工中</option><option>复核中</option><option>已验收</option><option>阻塞</option></select>
 <label for="purpose">职责</label><textarea id="purpose" maxlength="4000"></textarea>
@@ -71,7 +77,7 @@ p{font-size:13px;line-height:1.7;color:#667892}
 <label for="accept">验收条件</label><textarea id="accept" maxlength="4000"></textarea>
 <label for="evidence">证据 · 提交与测试</label><textarea id="evidence" maxlength="4000"></textarea>
 <hr><b>关联格子</b><div id="relations"></div><button id="remove">删除格子</button></div>
-<p id="help">拖动格子调整位置，拖动空白处平移，滚轮缩放。箭头从使用方指向依赖方。浏览器只暂存一份草稿，请导出 JSON 留存。</p></aside>
+<p id="help">用“定位格子”放大查看，也可在连线时选择目标。拖动格子调整位置，拖动空白处平移，滚轮缩放。箭头从使用方指向依赖方。浏览器只暂存一份草稿，请导出 JSON 留存。</p></aside>
 </main>
 <script id="sample" type="application/json">
 {
@@ -118,7 +124,34 @@ function valid(d){
  }
  return true;
 }
-function persist(){try{localStorage.setItem(key,JSON.stringify(doc))}catch{say('暂存不可用，请导出 JSON')}}
+let baseline=null, damaged=false;
+function warn(text,reset=false){
+ $('warning').textContent=text;
+ $('alert').hidden=!text;
+ $('recover').hidden=!reset;
+}
+function persist(){
+ if(damaged)return;
+ try{
+  if(localStorage.getItem(key)!==baseline){
+   warn('其他窗口已改变草稿。本页暂停暂存，请先导出再刷新。');
+   return;
+  }
+  const next=JSON.stringify(doc);
+  if(next!==baseline)localStorage.setItem(key,next);
+  baseline=next;
+  warn('');
+ }catch{warn('本页未能暂存，请导出 JSON 后再离开。')}
+}
+window.addEventListener('storage',e=>{
+ if(!damaged && (e.key===key||e.key===null) && e.newValue!==baseline)
+  warn('其他窗口已改变草稿。本页暂停暂存，请先导出再刷新。');
+});
+$('recover').onclick=()=>{
+ if(confirm('这将用当前画布替换损坏的暂存数据，确认重置？')){
+  damaged=false;persist();
+ }
+};
 const cell=id=>doc.cells.find(c=>c.id===id);
 const el=(name,text)=>{const item=document.createElement(name);item.textContent=text;return item};
 function diagram(){
@@ -149,6 +182,20 @@ function draw(){
  }
  diagram();
 }
+function updateJump(){
+ const list=$('jump');
+ list.replaceChildren(new Option(mode?'选择连线目标…':'定位格子…',''));
+ for(const c of doc.cells)list.add(new Option(c.id+' · '+(c.title||'未命名'),c.id));
+}
+$('jump').onchange=e=>{
+ const c=cell(e.target.value);if(!c)return;
+ choose(c.id);
+ const target=cell(selected);
+ z=Math.min(1.15,(view.clientWidth-32)/218);
+ tx=view.clientWidth/2-(target.x+109)*z;
+ ty=view.clientHeight/2-(target.y+60)*z;
+ move();
+};
 function choose(id){
  if(mode&&id&&id!==selected){
   const link={from:selected,to:id,kind:$('kind').value};
@@ -156,7 +203,7 @@ function choose(id){
   else {doc.links.push(link);persist();say('已添加关系')}
   id=selected;
  }
- mode=false;$('connect').classList.remove('active');selected=id;
+ mode=false;$('connect').classList.remove('active');selected=id;updateJump();
  const c=cell(id);$('fields').hidden=!c;$('connect').disabled=!c;$('code').textContent=id||'';
  if(c){
   for(const [k,p] of Object.entries(fields))$(k).value=c[p];
@@ -183,7 +230,7 @@ function zoom(f,x=view.clientWidth/2,y=view.clientHeight/2){
 $('plus').onclick=()=>zoom(1.2);$('minus').onclick=()=>zoom(1/1.2);$('fit').onclick=fit;
 view.onwheel=e=>{e.preventDefault();const box=view.getBoundingClientRect();zoom(e.deltaY>0?.9:1.1,e.clientX-box.left,e.clientY-box.top)};
 view.onpointerdown=e=>{
- if(e.button!==0||e.target.closest('.tools,footer')||drag)return;
+ if(e.button!==0||e.target.closest('.tools,footer,#alert')||drag)return;
  const b=e.target.closest('.cell'),c=cell(b?.dataset.id);
  if(mode){choose(c?.id);return}
  view.setPointerCapture(e.pointerId);
@@ -203,9 +250,9 @@ view.onpointercancel=view.onpointerup=e=>{
  if(drag.c){choose(drag.c.id);persist()}
  drag=null;
 };
-for(const [k,p] of Object.entries(fields))$(k).oninput=()=>{cell(selected)[p]=$(k).value;draw();persist()};
+for(const [k,p] of Object.entries(fields))$(k).oninput=()=>{cell(selected)[p]=$(k).value;if(k==='name')updateJump();draw();persist()};
 $('project').oninput=e=>{doc.title=e.target.value;persist()};
-$('connect').onclick=()=>{mode=!mode;$('connect').classList.toggle('active',mode);say(mode?'点击目标格子，按 Esc 取消':'')};
+$('connect').onclick=()=>{mode=!mode;updateJump();$('connect').classList.toggle('active',mode);say(mode?'点击目标格子，按 Esc 取消':'')};
 document.onkeydown=e=>{if(e.key==='Escape'&&mode){choose(selected);say('')}};
 $('add').onclick=()=>{
  if(doc.cells.length>=500)return say('最多 500 个格子');
@@ -258,8 +305,19 @@ function check(){
  return '蓝图基础检查通过，未验证源码或测试结果';
 }
 $('check').onclick=()=>say(check());
-let restored;
-try{restored=JSON.parse(localStorage.getItem(key))}catch{}
-load(valid(restored)?restored:sample());
+let initial=sample();
+try{
+ baseline=localStorage.getItem(key);
+ if(baseline!==null){
+  const saved=JSON.parse(baseline);
+  if(!valid(saved))throw Error();
+  initial=saved;
+ }
+}catch{
+ damaged=true;
+ if(baseline!==null)warn('草稿损坏或版本不兼容。已保留原数据，当前显示示例，暂停暂存。',true);
+ else warn('浏览器存储不可用，请导出 JSON 后再离开。');
+}
+load(initial);
 </script>
 </html>
