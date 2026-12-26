@@ -46,5 +46,51 @@ with tempfile.TemporaryDirectory() as temp:
     assert audit(2)["error"]
     cell["paths"] = ["核心.rs"]
     assert audit(2,"--base","deadbeef")["error"]
+    # The tool must see code created outside the existing path map. Compare
+    # arbitrary committed targets, including the pinned tree, without checkout.
+    second = git("rev-parse","HEAD")
+    source = dict(repository="example/Test", branch="prototype/test", commit=second)
+    data.update(source=source, revision=12)
+    extra = root / "new file.rs"
+    extra.write_text("new")
+    git("add",extra.name)
+    git("commit","-qm","file outside the map")
+    third = git("rev-parse","HEAD")
+    result = audit(1)
+    assert result["format"] == "wex-grid-audit/1"
+    assert result["source"] == source and result["revision"] == 12
+    assert result["base"] == second and result["head"] == third
+    assert result["project"] == data["title"] and not result["issues"]
+    assert result["unmappedChanges"] == [{"path":extra.name,"reason":"added"}]
+    assert not result["affected"]
+    assert audit(0, "--head",second)["head"] == second
+    assert audit(0, "--head",second[:10])["unmappedChanges"] == []
+    assert git("rev-parse","HEAD") == third
+    source["commit"] = third
+    extra.write_text("edited")
+    git("commit","-qam","edit")
+    assert audit(1)["unmappedChanges"][0]["reason"] == "changed"
+    git("rm","-q",extra.name)
+    git("commit","-qm","delete")
+    assert audit(1)["unmappedChanges"] == [{"path":extra.name,"reason":"deleted"}]
+    source["commit"] = second
+    restored = audit(1)
+    assert restored["head"] != second and not restored["unmappedChanges"] and not restored["issues"]
+    for bad in ("HEAD", "main", "a"*41, "0000000", "../repo"):
+        data["source"] = dict(source, commit=bad)
+        assert audit(2)["error"]
+    data["source"] = source
+    assert audit(2,"--head","HEAD~1")["error"]
+    assert audit(2,"--base",third)["error"]
+    # A symlink at a mapped path cannot satisfy a regular-file contract.
+    target = git("hash-object", "-w", code.name)
+    git("update-index", "--add", "--cacheinfo", f"120000,{target},alias")
+    git("commit", "-qm", "add symbolic link")
+    cell["paths"] = ["alias"]
+    symlinks = audit(1)
+    assert symlinks["issues"] == [dict(id="G-01", path="alias", reason="missing")]
+    assert symlinks["unmappedChanges"] == []
+    cell["paths"] = ["核心.rs"]
+    assert audit(1)["unmappedChanges"] == [dict(path="alias", reason="added")]
     data["links"][0]["to"]="unknown"
     assert audit(2)["error"]
