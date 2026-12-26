@@ -17,8 +17,9 @@ with tempfile.TemporaryDirectory() as folder:
         f.write('\n#[cfg(test)] mod d04;\n')
     (root / "src/composition/d04.rs").write_bytes(Path(__file__).with_suffix(".rs").read_bytes())
     result = subprocess.run(["cargo", "test", "--offline", "--bin", "wex-nexus", "composition::d04::"],
-                   cwd=root, check=True, stdout=subprocess.PIPE, text=True, env={**os.environ, "CARGO_TARGET_DIR":
+                   cwd=root, check=False, stdout=subprocess.PIPE, text=True, env={**os.environ, "CARGO_TARGET_DIR":
                        os.environ.get("CARGO_TARGET_DIR", str(root / "target"))})
     print(result.stdout)
-    if "test result: ok. 7 passed;" not in result.stdout:
-        raise SystemExit("Expected seven D-04 tests")
+    result.check_returncode()
+    if "test result: ok. 8 passed;" not in result.stdout:
+        raise SystemExit("Expected eight D-04 tests")

@@ -35,6 +35,42 @@ fn add_report(
     Ok(id)
 }
 
+// Expand each presentation occurrence separately, retaining one shared summary.
+fn add_branch(
+    recipe: &Recipe,
+    branch: super::TextOutput,
+    summary: &str,
+    catalog: &mut Catalog,
+    nodes: &mut Vec<nexus_workflow::Node>,
+    reports: &mut Reports,
+    registered: &mut BTreeSet<&'static str>,
+) -> Result<String, &'static str> {
+    let op = match branch {
+        super::TextOutput::Step(Step::Describe) => "describe",
+        super::TextOutput::Step(Step::Exceptions) => "exceptions",
+        super::TextOutput::Strategy("report") => {
+            let mut parts = Vec::new();
+            for (key, child) in recipe.plan_key().2 {
+                let nested = &recipe.branches[&key];
+                let id = add_branch(nested, child, summary, catalog, nodes, reports, registered)?;
+                parts.push((nested.label.clone(), id));
+            }
+            return add_report(catalog, nodes, reports, parts);
+        }
+        _ => return Err("unsupported branch"),
+    };
+    if registered.insert(op) {
+        let mut cap = contract(op, &[("arg", "summary")], &[("value", "description")], None);
+        cap.permissions.insert(n("progress"));
+        catalog
+            .register(cap)
+            .map_err(|_| "invalid branch contract")?;
+    }
+    let id = format!("branch{}", nodes.len());
+    nodes.push(node(&id, op, vec![("arg", output(summary, "value"))]));
+    Ok(id)
+}
+
 fn convert(recipe: &Recipe) -> Result<(Catalog, Workflow, Reports), &'static str> {
     let (strategy, steps, branches) = recipe.plan_key();
     if !matches!(strategy, "linear" | "join" | "report") {
@@ -73,22 +109,16 @@ fn convert(recipe: &Recipe) -> Result<(Catalog, Workflow, Reports), &'static str
         let mut parts = Vec::new();
         outputs.clear();
         let mut registered = BTreeSet::new();
-        for (index, (key, branch)) in branches.into_iter().enumerate() {
-            let op = match branch {
-                super::TextOutput::Step(Step::Describe) => "describe",
-                super::TextOutput::Step(Step::Exceptions) => "exceptions",
-                _ => return Err("unsupported branch"),
-            };
-            if registered.insert(op) {
-                let mut cap =
-                    contract(op, &[("arg", "summary")], &[("value", "description")], None);
-                cap.permissions.insert(n("progress"));
-                catalog
-                    .register(cap)
-                    .map_err(|_| "invalid branch contract")?;
-            }
-            let id = format!("branch{index}");
-            nodes.push(node(&id, op, vec![("arg", output(last.as_str(), "value"))]));
+        for (key, branch) in branches {
+            let id = add_branch(
+                &recipe.branches[&key],
+                branch,
+                last.as_str(),
+                &mut catalog,
+                &mut nodes,
+                &mut reports,
+                &mut registered,
+            )?;
             if strategy == "report" {
                 parts.push((recipe.branches[&key].label.clone(), id));
                 continue;
@@ -314,10 +344,7 @@ fn repeated_operation_keeps_distinct_branch_names() {
     )
     .unwrap();
     compare_composite(&recipes["pair"]);
-    assert!(matches!(
-        convert(&recipes["nested"]),
-        Err("unsupported branch")
-    ));
+    compare_composite(&recipes["nested"]);
     compare_composite(&recipes["report"]);
 }
 
@@ -358,4 +385,22 @@ fn ordered_reports_follow_declared_inputs() {
     for id in ["forward", "reverse"] {
         compare_composite(&recipes[id]);
     }
+}
+
+#[test]
+fn nested_reports_in_join_and_report() {
+    let mut defs: serde_json::Value =
+        serde_json::from_slice(include_bytes!("../../compositions.json")).unwrap();
+    let items = defs.as_array_mut().unwrap();
+    items.extend([
+      json!({"id":"digest","label":"概览","steps":[{"organize":"report","inputs":["exceptions","brief"]}]}),
+      json!({"id":"outer","label":"外层","steps":[{"organize":"report","inputs":["brief","digest"]}]}),
+      json!({"id":"bundle","label":"组合","steps":[{"join":["outer","digest","brief"]}]}),
+    ]);
+    let recipes = compile(&serde_json::to_vec(&defs).unwrap()).unwrap();
+    for id in ["outer", "bundle"] {
+        compare_composite(&recipes[id]);
+    }
+    defs.as_array_mut().unwrap().push(json!({"id":"mixed","label":"mixed","steps":[{"organize":"report","inputs":["outer","overview"]}]}));
+    assert!(compile(&serde_json::to_vec(&defs).unwrap()).is_err());
 }
