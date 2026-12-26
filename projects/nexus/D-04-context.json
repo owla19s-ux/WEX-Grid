@@ -2,27 +2,27 @@
   "format": "wex-grid-context/1",
   "project": "WEX_Nexus · 71752d3 架构与迁移",
   "globalRules": "以 Nexus 71752d3 为基线。仅只读，不改 SP 和前端，不开放业务写入。蓝图不授予执行权限，待复核内容须以代码与测试为准。",
-  "revision": 2,
+  "revision": 3,
   "focus": {
     "id": "D-04",
     "title": "旧组合兼容迁移",
     "x": 1240,
     "y": 576,
-    "status": "待开发",
+    "status": "设计中",
     "purpose": "把现有线性配方和引用转换为 v1 图，先离线对照",
     "rules": "不增加任意图 HTTP 入口，不替换现有授权执行路径。保持共享读取语义，禁止改写 SP 或前端。遇到未支持的策略必须明确拒绝。",
     "accept": "对照旧配方的输出类型、权限要求和读取次数",
-    "evidence": "尚无实现",
+    "evidence": "Grid tests/d04.rs × Nexus 71752d3，离线 3 项通过。仅测试适配器，无服务端交付。",
     "freeze": "L0",
     "paths": [],
-    "task": "P0 · 旧配方到 v1 图的离线兼容性验证",
-    "resume": "从 compositions.json 的 overview 开始，先写对照测试。将读取、摘要、描述各映射为节点。验证输出与权限后再处理引用和 join。",
+    "task": "P0 · 同源 join 的离线图转换与读取计数",
+    "resume": "先在 Grid 根目录运行 python tests/d04.py ../nexus，确认 3 项通过。复用 expand_reference_but_reject_join 的 pair，先证明当前拒绝，再构造共享读取与摘要、分别生成 describe 和 exceptions 的图。用计数替身验证仅一次读取，异源分支须拒绝。若分支次序或权限不一致，停止迁移。",
     "criteria": [
       {
         "id": "AC-1",
         "text": "overview 的结果类型和所需权限与旧实现一致",
-        "evidence": "",
-        "done": false
+        "evidence": "Grid tests/d04.rs shipped_recipes，71752d3，比较旧签名、description、逐步权限和权限并集。",
+        "done": true
       },
       {
         "id": "AC-2",
@@ -48,10 +48,10 @@
       "summary": "把现有线性配方和引用转换为 v1 图，先离线对照",
       "inputs": "overview、命名引用、同源 join",
       "outputs": "v1 图及新旧语义对照表",
-      "design": "先把读取、摘要、描述映射为三个节点。引用展开后保留来源身份，同源分支显式共用读取节点，按旧顺序导出。",
-      "actual": "旧配方编译与图编译分别存在，转换器待开发",
-      "gap": "待实现并验证 · 对照旧配方的输出类型、权限要求和读取次数",
-      "failure": "遇到环、未知策略或端口类型错误，在读取前拒绝并标明步骤。",
+      "design": "overview 以 run 为资源输入。read-counts 读取并输出 counts，summarize 转为 summary，describe 转为 description。首步要求 read-counts，后两步均为纯计算且各自要求 progress。按旧签名逐项核对，并比较权限并集。",
+      "actual": "Grid 临时副本中，旧 compile 展开引用，plan_key 提供线性步骤，v1 编译器校验端口。overview、brief、exceptions 与两条引用样例均为一个 Read 节点，末端类型为 description。",
+      "gap": "当前拒绝 join。尚未验证真实调用次数、输出内容、生产修订绑定和 HTTP 授权回归。测试适配器的 fixture 修订仅供样例使用。",
+      "failure": "旧编译器拒绝未知组织策略。v1 对逆向顺序边报 Cycle，对 counts 直连 describe 报 TypeMismatch。转换器拒绝非线性策略，禁止静默丢弃分支。",
       "decision": "先做离线差异测试，保留旧入口作为对照。"
     }
   },

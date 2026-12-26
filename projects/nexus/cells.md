@@ -312,21 +312,25 @@
 
 **接手**　先补合成拒绝用例，再验证：撤权和换代均在下一次分派前阻止调用
 
-## D-04 旧组合兼容迁移 · 待开发
+## D-04 旧组合兼容迁移 · 设计中
 
-overview、命名引用、同源 join → v1 图及新旧语义对照表
+把现有线性配方和引用转换为 v1 图，先离线对照
 
-**目标**　先把读取、摘要、描述映射为三个节点。引用展开后保留来源身份，同源分支显式共用读取节点，按旧顺序导出。
+**目标**　overview 以 run 为资源输入。read-counts 读取并输出 counts，summarize 转为 summary，describe 转为 description。首步要求 read-counts，后两步均为纯计算且各自要求 progress。按旧签名逐项核对，并比较权限并集。
+
+**现状**　Grid 临时副本中，旧 compile 展开引用，plan_key 提供线性步骤，v1 编译器校验端口。overview、brief、exceptions 与两条引用样例均为一个 Read 节点，末端类型为 description。
+
+**拒绝条件**　旧编译器拒绝未知组织策略。v1 对逆向顺序边报 Cycle，对 counts 直连 describe 报 TypeMismatch。转换器拒绝非线性策略，禁止静默丢弃分支。
+
+**差距**　当前拒绝 join。尚未验证真实调用次数、输出内容、生产修订绑定和 HTTP 授权回归。测试适配器的 fixture 修订仅供样例使用。
 
 **约束**　不增加任意图 HTTP 入口，不替换现有授权执行路径。保持共享读取语义，禁止改写 SP 或前端。遇到未支持的策略必须明确拒绝。
 
-**现状**　旧配方编译与图编译分别存在，转换器待开发
+**证据**　Grid tests/d04.rs × Nexus 71752d3，离线 3 项通过。仅测试适配器，无服务端交付。
 
-**差距**　待实现并验证 · 对照旧配方的输出类型、权限要求和读取次数
+**接手**　先在 Grid 根目录运行 python tests/d04.py ../nexus，确认 3 项通过。复用 expand_reference_but_reject_join 的 pair，先证明当前拒绝，再构造共享读取与摘要、分别生成 describe 和 exceptions 的图。用计数替身验证仅一次读取，异源分支须拒绝。若分支次序或权限不一致，停止迁移。
 
-**接手**　从 compositions.json 的 overview 开始，先写对照测试。将读取、摘要、描述各映射为节点。验证输出与权限后再处理引用和 join。
-
-- [ ] overview 的结果类型和所需权限与旧实现一致
+- [x] overview 的结果类型和所需权限与旧实现一致
 
 - [ ] 引用展开后不额外读取，同源 join 共享一次观察
 
