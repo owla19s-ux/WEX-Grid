@@ -136,7 +136,7 @@ fn convert(recipe: &Recipe) -> Result<(Catalog, Workflow, Reports), &'static str
         Workflow {
             format: Format::V1,
             id: nexus_core::Name::new(recipe.id.clone()).map_err(|_| "invalid recipe id")?,
-            revision: n("fixture"),
+            revision: Name::new(recipe.revision.clone()).map_err(|_| "invalid revision")?,
             inputs: vec![port("run", "run")],
             nodes,
             outputs,
@@ -403,4 +403,37 @@ fn nested_reports_in_join_and_report() {
     }
     defs.as_array_mut().unwrap().push(json!({"id":"mixed","label":"mixed","steps":[{"organize":"report","inputs":["outer","overview"]}]}));
     assert!(compile(&serde_json::to_vec(&defs).unwrap()).is_err());
+}
+
+#[test]
+fn compiled_plan_retains_recipe_revision() {
+    let mut defs: serde_json::Value =
+        serde_json::from_slice(include_bytes!("../../compositions.json")).unwrap();
+    defs.as_array_mut().unwrap().extend([
+        json!({"id":"inner","label":"inside","steps":[{"organize":"report","inputs":["exceptions","brief"]}]}),
+        json!({"id":"outer","label":"outside","steps":[{"join":["inner","brief"]}]}),
+    ]);
+    let before = compile(&serde_json::to_vec(&defs).unwrap()).unwrap();
+    let (catalog, graph, labels) = convert(&before["outer"]).unwrap();
+    let old = nexus_workflow::compile(&graph, &catalog).unwrap();
+    assert_eq!(old.revision().as_str(), before["outer"].revision);
+    defs.as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|v| v["id"] == "exceptions")
+        .unwrap()["label"] = json!("更新后的异常说明");
+    let after = compile(&serde_json::to_vec(&defs).unwrap()).unwrap();
+    // Compare definitions as workspace publication does. Fresh compilation
+    // allocates new revisions even for unchanged candidates.
+    assert!(before["brief"] == after["brief"]);
+    for key in ["exceptions", "inner", "outer"] {
+        assert!(before[key] != after[key]);
+    }
+    let (new_catalog, new_graph, new_labels) = convert(&after["outer"]).unwrap();
+    let new = nexus_workflow::compile(&new_graph, &new_catalog).unwrap();
+    assert_eq!(new.revision().as_str(), after["outer"].revision);
+    assert_ne!(old.revision(), new.revision());
+    assert_ne!(labels, new_labels);
+    compare_composite(&before["outer"]);
+    compare_composite(&after["outer"]);
 }

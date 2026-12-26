@@ -21,5 +21,5 @@ with tempfile.TemporaryDirectory() as folder:
                        os.environ.get("CARGO_TARGET_DIR", str(root / "target"))})
     print(result.stdout)
     result.check_returncode()
-    if "test result: ok. 8 passed;" not in result.stdout:
-        raise SystemExit("Expected eight D-04 tests")
+    if "test result: ok. 9 passed;" not in result.stdout:
+        raise SystemExit("Expected nine D-04 tests")
