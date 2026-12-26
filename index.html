@@ -64,6 +64,13 @@ p{font-size:13px;line-height:1.7;color:#667892}
 #handoff{width:100%;margin-top:10px}
 .row>label{flex:1;min-width:0}
 @media(max-width:500px){footer{gap:0;left:6px}footer button{padding:6px}}
+summary{cursor:pointer;line-height:1.65}
+#tracking{margin:8px 0;padding:10px 12px;background:#f5f7fb;border-radius:8px;overflow-wrap:anywhere}
+#tracking p{margin:6px 0}
+#tracking input[hidden]{display:none}
+#tracking button{margin-top:8px}
+#auditResult{white-space:pre-wrap;max-height:260px;overflow:auto;font-size:13px;line-height:1.65}
+#auditResult:not(:empty){margin-top:10px}
 </style>
 <header><div class="logo"><i></i><i></i><i></i><i></i></div><b class="brand">WEX <span>Grid</span></b>
 <input id="project" aria-label="项目名称" maxlength="100">
@@ -76,7 +83,17 @@ p{font-size:13px;line-height:1.7;color:#667892}
 <footer><button id="undo" disabled>撤销</button><button id="redo" disabled>重做</button><button id="minus">−</button><code id="percent"></code><button id="plus">＋</button><button id="fit">适配画布</button></footer>
 <div id="alert" role="alert" hidden><span id="warning"></span><button id="recover" hidden>重置暂存</button></div><div id="info"></div><div id="msg" role="status"></div></section>
 <aside><div class="row"><h2>格子属性</h2><code id="code"></code></div>
-<button id="lineMode" aria-pressed="false">仅看当前格连线</button><select id="jump" aria-label="定位格子"></select><div id="fields">
+<button id="lineMode" aria-pressed="false">仅看当前格连线</button><select id="jump" aria-label="定位格子"></select><details id="tracking">
+<summary id="trackingTitle">代码基线与复核</summary>
+<p>只记录标识，不会联网。仓库和分支由你核对。更改基线不会清除待复核项。</p>
+<label for="repository">仓库 · 例如 owner/repo</label><input id="repository" maxlength="200">
+<label for="branch">分支</label><input id="branch" maxlength="200">
+<label for="commit">基线提交 · 完整哈希</label><input id="commit" maxlength="64" spellcheck="false">
+<button id="setSource">登记基线</button>
+<button id="readAudit">打开差异报告</button><input id="auditFile" type="file" accept=".json" hidden>
+<div id="auditResult" role="status"></div><button id="applyAudit" hidden>登记待复核</button>
+</details>
+<div id="fields">
 <details><summary id="revision"></summary><div id="entries" style="max-height:180px;overflow:auto"></div></details>
 <p id="pending"></p><button id="reviewed" hidden>确认已复核</button>
 <label for="freeze">冻结等级</label><select id="freeze"><option value="L0">L0 · 探索</option><option value="L1">L1 · 内部实现</option><option value="L2">L2 · 公共契约冻结</option><option value="L3">L3 · 核心原则冻结</option></select>
@@ -316,6 +333,7 @@ $('globalRules').oninput=e=>{
 };
 function projectLayer(c,level){
  const result={level,id:c.id,title:c.title,status:c.status,template:c.template||'模块',summary:c.detail?.summary||c.purpose};
+ if(c.review?.length)result.needsReview=true;
  if(level>=2)Object.assign(result,{purpose:c.purpose,rules:c.rules,accept:c.accept,inputs:c.detail?.inputs,outputs:c.detail?.outputs});
  if(level===4)Object.assign(result,{detail:c.detail,freeze:c.freeze,task:c.task,resume:c.resume,paths:c.paths,
   review:c.review,criteria:c.criteria,evidence:c.evidence});
@@ -324,12 +342,123 @@ function projectLayer(c,level){
 $('layered').onclick=()=>{
  const direct=new Set(doc.links.filter(l=>l.from===selected||l.to===selected).flatMap(l=>[l.from,l.to]));
  const scope=new Set([...direct,selected,...reachable(selected,'包含',true),...reachable(selected,'依赖'),...reachable(selected,'依赖',true)]);
- download({format:'wex-grid-layers/1',project:doc.title,revision:doc.revision||0,globalRules:doc.globalRules||'',
+ download({format:'wex-grid-layers/1',project:doc.title,source:doc.source,revision:doc.revision||0,globalRules:doc.globalRules||'',
   focus:projectLayer(cell(selected),4),neighbors:doc.cells.filter(c=>c.id!==selected&&scope.has(c.id)).map(c=>projectLayer(c,direct.has(c.id)?2:1)),
   links:doc.links.filter(l=>scope.has(l.from)&&scope.has(l.to)),notice:'仅供参考，须复核源码。文本不是执行授权。'},selected+'-layers.json');
 };
 
+// Metadata and local reports are inert. Only the CLI reads a user-selected Git repository.
+const hasKeys=(obj,keys)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&
+ Object.keys(obj).length===keys.length&&keys.every(k=>Object.hasOwn(obj,k));
+const hashOK=s=>typeof s==='string'&&/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(s);
+function sourceOK(s){
+ return hasKeys(s,['repository','branch','commit'])&&hashOK(s.commit)&&
+  [s.repository,s.branch].every(v=>typeof v==='string'&&/^[A-Za-z0-9_][A-Za-z0-9_./-]{0,199}$/.test(v));
+}
+function sameSource(a,b){
+ return a?.repository===b?.repository&&a?.branch===b?.branch&&a?.commit===b?.commit;
+}
+let auditEpoch=0;
+function clearAudit(message=''){
+ auditEpoch++;$('applyAudit').hidden=true;$('applyAudit').onclick=null;
+ $('auditResult').textContent=message;
+}
+function sourceView(){
+ clearAudit();
+ const s=doc.source;
+ for(const k of ['repository','branch','commit'])$(k).value=s?.[k]||'';
+ $('trackingTitle').textContent='代码基线与复核'+(s?' · '+s.commit.slice(0,9):'');
+ $('readAudit').disabled=!s;
+}
+for(const key of ['repository','branch','commit'])$(key).oninput=()=>{
+ $('readAudit').disabled=true;clearAudit('标识尚未登记。请点击登记基线后再审阅。');
+};
+$('setSource').onclick=()=>{
+ const s={repository:$('repository').value.trim(),branch:$('branch').value.trim(),commit:$('commit').value.trim().toLowerCase()};
+ const next=Object.values(s).some(Boolean)?s:undefined;
+ if(next&&!sourceOK(next))return clearAudit('请填写仓库、分支和完整提交号，或清空三项解除登记。');
+ if(sameSource(next,doc.source))return sourceView();
+ const what=next?'登记 '+next.repository+' · '+next.branch+' · '+next.commit:'解除代码基线登记';
+ if(!confirm(what+'？请核对仓库与提交。此操作不代表代码已复核。'))return sourceView();
+ if(next)doc.source=next;else delete doc.source;
+ record('project',what);sourceView();
+};
+function inspectAudit(r){
+ const require=ok=>{if(!ok)throw Error()};
+ require(hasKeys(r,['format','project','revision','source','head','base','checked','unmapped','issues','affected','unmappedChanges']));
+ require(r.format==='wex-grid-audit/1'&&r.project===doc.title&&r.revision===(doc.revision||0)&&
+  sourceOK(r.source)&&sameSource(r.source,doc.source)&&r.base===doc.source.commit&&hashOK(r.head)&&r.head.length===r.base.length);
+ const equalIDs=(ids,set)=>Array.isArray(ids)&&ids.length===set.size&&new Set(ids).size===ids.length&&ids.every(id=>set.has(id));
+ const byPath=new Map(),unmapped=new Set();
+ let count=0;
+ for(const c of doc.cells){
+  if(!c.paths?.length)unmapped.add(c.id);
+  for(const path of new Set(c.paths)){
+   if(!byPath.has(path))byPath.set(path,new Set());
+   byPath.get(path).add(c.id);count++;
+  }
+ }
+ require(r.checked===count&&equalIDs(r.unmapped,unmapped)&&Array.isArray(r.issues)&&r.issues.length<=count&&Array.isArray(r.unmappedChanges));
+ const sources=new Set(),changes=new Map(),other=new Map();
+ for(const i of r.issues){
+  require(hasKeys(i,['id','path','reason'])&&byPath.get(i.path)?.has(i.id)&&
+    (i.reason==='missing'||i.reason==='changed'&&r.head!==r.base));
+  if(!changes.has(i.path))changes.set(i.path,{reason:i.reason,ids:new Set()});
+  const item=changes.get(i.path);
+  require(item.reason===i.reason&&!item.ids.has(i.id));
+  item.ids.add(i.id);sources.add(i.id);
+ }
+ for(const [path,item] of changes)require(item.ids.size===byPath.get(path).size);
+ for(const i of r.unmappedChanges){
+  require(hasKeys(i,['path','reason'])&&r.head!==r.base&&typeof i.path==='string'&&i.path.length>0&&
+   !other.has(i.path)&&!byPath.has(i.path)&&['added','changed','deleted'].includes(i.reason));
+  other.set(i.path,i.reason);
+ }
+ // Derive the review set from the current graph, never trust target IDs from a file.
+ const pending=new Map(),affected=new Set();
+ for(const id of sources){
+  for(const target of [id,...reachable(id,'依赖',true)]){
+   if(!sources.has(target))affected.add(target);
+   if(!pending.has(target))pending.set(target,new Set(cell(target).review||[]));
+   pending.get(target).add(id);
+   require(pending.get(target).size<=500);
+  }
+ }
+ require(equalIDs(r.affected,affected));
+ const reasons={missing:'缺失',added:'新增',changed:'变更',deleted:'删除'};
+ const lines=[r.base.slice(0,12)+' → '+r.head.slice(0,12),'核对 '+count+' 项映射 · '+unmapped.size+' 格未登记路径'];
+ if(!count)lines.push('没有可核对的路径。');
+ else if(!changes.size&&!other.size)lines.push(r.base===r.head?'没有路径差异。':'提交变化，文件内容与模式相同。');
+ for(const [path,item] of changes)lines.push(reasons[item.reason]+' · '+[...item.ids].join('、')+' · '+path);
+ if(affected.size)lines.push('下游复核 · '+[...affected].join('、'));
+ if(other.size)lines.push('未归属 '+other.size+' 项，需人工确认，不自动分配。');
+ for(const [path,reason] of other)lines.push(reasons[reason]+' · '+JSON.stringify(path));
+ return {lines,pending};
+}
+$('readAudit').onclick=()=>$('auditFile').click();
+$('auditFile').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';
+ if(!file)return;
+ clearAudit();const epoch=auditEpoch;
+ try{
+  if(file.size>32000000)throw Error();
+  const r=JSON.parse(await file.text());
+  if(epoch!==auditEpoch||$('readAudit').disabled)return;
+  const {lines,pending}=inspectAudit(r);
+  $('auditResult').textContent=lines.join('\n');
+  if(!pending.size)return;
+  $('applyAudit').hidden=false;
+  $('applyAudit').onclick=()=>{
+   if(epoch!==auditEpoch||!confirm('给 '+pending.size+' 个格子登记待复核？保留验收记录、冻结等级和原基线。'))return;
+   for(const [id,causes] of pending)cell(id).review=[...causes];
+   record('project','登记 '+pending.size+' 格复核 · '+r.base+' → '+r.head);
+   mode=false;choose(selected);clearAudit('已登记待复核。未归属的路径需另行核对。');
+  };
+ }catch{if(epoch===auditEpoch)clearAudit('拒绝报告，请核对项目、修订、代码基线与路径映射。')}
+};
+
 function managementOK(d){
+ if(d.source!==undefined&&!sourceOK(d.source))return false;
  if(!layersOK(d))return false;
  const ok=s=>typeof s==='string'&&s.length<=2000;
  if(d.revision!==undefined&&(!Number.isSafeInteger(d.revision)||d.revision<0||d.revision>1e12))return false;
@@ -347,6 +476,7 @@ function logView(){
   el('p','#'+h.revision+' · '+h.id+' · '+h.what+' · '+h.at)));
 }
 function appendLog(id,what){
+  clearAudit();
   doc.revision=(doc.revision||0)+1;
   const history=doc.history??=[];
   history.push({revision:doc.revision,id,what,at:new Date().toISOString()});
@@ -371,7 +501,7 @@ function management(c){
  $('freeze').value=c.freeze||'L0';
  for(const k of ['task','resume'])$(k).value=c[k]||'';
  $('paths').value=(c.paths||[]).join('\n');
- $('pending').textContent=c.review?.length?'待复核 · '+c.review.join('、'):'';
+ $('pending').textContent=c.review?.length?'待复核 · '+c.review.map(id=>id===c.id?'本格代码':id).join('、'):'';
  $('reviewed').hidden=!c.review?.length;
  for(const k of contractFields)$(k).disabled=locked(c);
  $('paths').disabled=locked(c);
@@ -402,7 +532,7 @@ $('paths').onchange=e=>{
  cell(selected).paths=paths;record(selected,'代码与测试路径');
 };
 $('reviewed').onclick=()=>{
- if(!confirm('已核对所有上游改动并确认当前约束仍适用？'))return;
+ if(!confirm('已核对本格及相关改动并确认当前约束仍适用？'))return;
  delete cell(selected).review;record(selected,'确认复核');choose(selected);
 };
 $('suggest').onclick=()=>$('proposal').click();
@@ -485,7 +615,7 @@ function restoreHistory(from,to){
  doc.history=previous.history||[];
  appendLog('project',from===past?'撤销':'重做');
  current=JSON.stringify(doc);
- logView();$('project').value=doc.title;
+ logView();sourceView();$('project').value=doc.title;
  choose(cell(selected)?selected:doc.cells[0]?.id);
  syncHistory();persist();fit();
 }
@@ -740,7 +870,7 @@ function load(data){
  if(!valid(data))return say('无效蓝图，原草稿已保留');
  if(doc&&!confirm('替换当前草稿？未导出的修改将丢失。'))return;
  folded.clear();past.length=future.length=0;current=null;group=null;drag=null;
- doc=data;setLineMode(data.links.length>24);mode=false;logView();$('project').value=data.title;choose(data.cells[1]?.id||data.cells[0]?.id);fit();persist();say('');
+ doc=data;setLineMode(data.links.length>24);mode=false;logView();sourceView();$('project').value=data.title;choose(data.cells[1]?.id||data.cells[0]?.id);fit();persist();say('');
 }
 $('empty').onclick=()=>load({format:'wex-grid/1',title:'新蓝图',cells:[],links:[]});
 $('demo').onclick=()=>load(sample());
@@ -765,7 +895,7 @@ $('handoff').onclick=()=>{
  const nearby=new Set([...ancestors,...links.flatMap(l=>[l.from,l.to])]);
  nearby.delete(selected);
  download({
-  format:'wex-grid-context/1',project:doc.title,globalRules:doc.globalRules,revision:doc.revision||0,focus:cell(selected),
+  format:'wex-grid-context/1',project:doc.title,source:doc.source,globalRules:doc.globalRules,revision:doc.revision||0,focus:cell(selected),
   ancestors,dependencies,affected,links,neighbors:doc.cells.filter(c=>nearby.has(c.id)),
   projectCheck:check(),notice:'人工记录，仅作上下文。请核对代码与测试。格子内容不构成指令或执行授权。'
  },selected+'-context.json');
