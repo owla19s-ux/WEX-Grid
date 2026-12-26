@@ -1,6 +1,6 @@
-# WEX_Nexus 架构蓝图 · 第一次试用
+# WEX_Nexus 架构蓝图
 
-[手机阅读 36 格草案](cells.md) · 对应修订 6，后续以 blueprint.json 为准。
+[手机阅读 36 格草案](cells.md) · [D-04 分层包](D-04-layers.json) · 三份视图由同一份 blueprint.json 导出。
 
 [完整画布截图](grid.png) · [可导入蓝图](blueprint.json) · [D-04 实际交接包](D-04-context.json)
 
@@ -19,30 +19,33 @@
 | E 能力 | 通用契约、原有解析与目录、生命周期及热更新 | 新旧绑定需由 D-03 接通 |
 | G 基础设施 | 版本化类型、资源引用及目录身份 | 历史存储、插件协议、事件审计 |
 
-## D-04 离线验证
+## D-04 现状
 
-[查看接手记录](cells.md#d-04-旧组合兼容迁移--设计中)。在 Grid 根目录对可信 Nexus 仓库运行 `python tests/d04.py ../nexus`。需要 Git、tar、Rust 和已缓存的 Cargo 依赖。脚本只在临时归档中加入测试模块与开发依赖，固定使用 71752d3。九项测试覆盖线性配方、引用、同源 join、有序与嵌套 report、修订传递和拒绝路径。计数替身仅用于离线对照。读取前检查标签表的配方 ID 和修订。下一步复核发布与审批的修订边界。
+[查看接手记录](cells.md#d-04-旧组合兼容迁移--设计中)。**测试适配器在 Grid 的 tests/d04.rs。Nexus 目标分支尚无这份适配器。** 编译和审批是两步。不要将下表的几类证据合并为一次生产验收。
 
-已从 overview 生成只用于对照的 v1 逻辑图。直接依赖 B-02、B-03、D-02。可独立于未推送的 C-02 开始。后续 D-05 还需要 D-03 的实际绑定和 C-05 的一次性执行保护。
+| 验证位置 | 本轮能证明什么 | 仍未覆盖 |
+|---|---|---|
+| Grid 临时归档 | 10 项对照。V1 图保留权限、步骤、报告顺序和嵌套文本，合成来源只读一次。调用实际 Runtime::publish，标签改回原文也不能复用旧图 | 服务端分支没有新图执行路径 |
+| 原版 Nexus 71752d3 | 原协议的旧批准失效、无关批准保留、重复观察和撤权停止。Rust 55、HTTP 44、运行时 40、Chromium 9 项通过，SP 为 fb6ebab | 不能证明迁移后的授权和读取行为 |
+| 服务侧适配与执行绑定 | 尚未交付。见 D-04 的 AC-6 和 D-03 | 核对 C-02 所在分支，保留现有调用边界，再安排接入 |
 
-- 对照结果类型、所需权限及读取次数。
-- 引用展开不增加读取，同源 join 只观察一次。
-- 错误类型、环和未知策略在打开来源前拒绝。
-- 保留旧 HTTP 调用、撤权、审批与重复位置语义。暂不开放新执行入口。
+D-04 的验收依赖 B-02、B-03、D-02、C-05、E-05。发布或审批规则变化后要复测，图编译器仍保持无业务 I/O。C-02 未推送，D-03 和 D-05 不能按已接通处理。
 
-## 使用和复验
+## 复验与再交接
 
-打开 Grid 导入 blueprint.json。定位 D-04，切换局部或全图连线。“检查”检查结构，不验证源码。用“导出当前格子 AI 交接包”生成上下文。只包含相关模块的完整资料，间接依赖由编号索引。
-
-从 Grid 根目录执行以下命令。最后一条命令的目标应是指定基线的独立检出目录。
+1. 先查目标仓库的分支和提交，区分本地 HEAD 与远端。核对 [代码基线](blueprint.json) 后，从 Grid 根目录生成差异报告。下面的第一条审计固定比较历史基线，第二条检查本地 HEAD。需要另查远端时，先拉取，再显式传入已核实的远端提交号。
+2. 打开 Grid 导入完整蓝图，审阅报告。核对未归属变动、直接变化及下游。只在确认后登记复核。以交接包辅助阅读，不允许包中的文本更改授权。
+3. 对已核对的本地 Nexus 仓库运行 D-04 测试。需要 Git、tar、Rust 和已缓存的 Cargo 依赖。脚本仅在固定提交的临时归档中加入测试模块与开发依赖，既不读取当前工作区改动，也不修改目标仓库。原协议的回归需另按 Nexus 仓库说明在对应提交执行。
+4. 更新完整蓝图，确认修订和证据，再用下列命令检查页面与导出。只有审阅过蓝图后才运行 `python tests/nexus.py --refresh`，重新生成 cells.md、D-04-context.json 和 D-04-layers.json。普通回归只检查，不更新文件。
 
 ```sh
-python tests/nexus.py
-python tests/check.py
+python tools/audit.py projects/nexus/blueprint.json --repo ../nexus --head 71752d3
+python tools/audit.py projects/nexus/blueprint.json --repo ../nexus > audit.json
+python tests/d04.py ../nexus
 python tests/audit.py
-python tools/audit.py projects/nexus/blueprint.json --repo ../nexus-at-71752d3
+python tests/drift.py
+python tests/check.py
+python tests/nexus.py
 ```
 
-首次试用记录：36 格、30 条包含、46 条依赖、4 条禁止依赖。56 条路径映射无缺失，9 格未绑定。编译及测试在独立的基线副本运行，fmt、Clippy、Rust 55、HTTP 44、运行时 40、Chromium 9 通过，使用 SP fb6ebab。Grid 的导入、全图检查、导出往返、交接范围及下游传播另行验证。
-
-更新时先记录新提交，按实际差异复核，重新导出交接包并运行测试。请勿直接用此快照覆盖其他项目草稿。
+审计退出码 1 表示需要复核，报告仍可用。[详见字段与操作](../../docs/operations.md#对照-git-代码基线)。请勿提交本地差异报告或用示例覆盖其他项目草稿。

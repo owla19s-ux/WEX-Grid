@@ -1,7 +1,7 @@
 {
   "format": "wex-grid/1",
-  "title": "WEX_Nexus · 71752d3 架构与迁移",
-  "revision": 6,
+  "title": "WEX_Nexus · 架构与迁移",
+  "revision": 7,
   "cells": [
     {
       "id": "A",
@@ -596,12 +596,12 @@
       "status": "设计中",
       "purpose": "把现有线性配方和引用转换为 v1 图，先离线对照",
       "rules": "不增加任意图 HTTP 入口，不替换现有授权执行路径。保持共享读取语义，禁止改写 SP 或前端。遇到未支持的策略必须明确拒绝。",
-      "accept": "对照旧配方的输出类型、权限要求和读取次数",
-      "evidence": "Grid e87692f、aee5609、b1806d3 对照 Nexus 71752d3，9 项离线测试通过。原版 HTTP 44 项通过，未接入新图。",
+      "accept": "线性配方、同源分支及有序报告的类型、权限、顺序和读取次数与旧版一致。旧批准在依赖换代后失效。区分离线对照和服务侧交付。",
+      "evidence": "Grid 6f70073 的 tests/d04.rs 在 Nexus 71752d3 临时副本通过 10 项。未改动的 Nexus 基线通过 Rust 55、HTTP 44、运行时 40 和 Chromium 9 项。",
       "freeze": "L0",
       "paths": [],
-      "task": "P0 · 复核发布与审批的修订边界",
-      "resume": "先执行 python tests/d04.py ../nexus，核对 9 项。再对照 Workspace 发布逻辑与 test_nested_approval_tracks_transitive_revisions，验证无关配方保留修订，叶子变更后恢复原文也不能复用旧批准。",
+      "task": "把离线对照转成可评审的服务侧适配方案，先核对绑定前置条件。",
+      "resume": "在 Grid 运行 python tests/d04.py ../nexus 复核 10 项。先读 C-02、D-03 和 D-05 的未完成条件，核对目标分支后再安排服务端接入。不要在 Grid 加入生产执行器或审批逻辑。",
       "criteria": [
         {
           "id": "AC-1",
@@ -624,20 +624,32 @@
         {
           "id": "AC-4",
           "text": "旧 HTTP 请求、审批、撤权、重复位置语义回归通过",
-          "evidence": "",
-          "done": false
+          "evidence": "仅原版 71752d3。tests/readonly.py 的 test_nested_approval_tracks_transitive_revisions、test_one_shot_batch 及 tests/runtime.py 的 test_revoke_earlier_batch_item、test_repeated_batch_shares_only_exact_definitions 通过。",
+          "done": true
+        },
+        {
+          "id": "AC-5",
+          "text": "离线图保留实际发布修订。改名再恢复后，旧图与标签表不能混用，无关配方仍可用",
+          "done": true,
+          "evidence": "Grid 6f70073 · published_snapshot_invalidates_only_changed_plans_even_after_restore 调用 Runtime::publish，核对旧快照和嵌套依赖。"
+        },
+        {
+          "id": "AC-6",
+          "text": "服务端交付。Nexus 目标分支内有可复测的迁移适配器和端到端对照，复用原授权路径，未公开任意图执行入口",
+          "done": false,
+          "evidence": ""
         }
       ],
       "template": "模块",
       "detail": {
-        "summary": "把现有线性配方和引用转换为 v1 图，先离线对照",
+        "summary": "旧配方与 v1 图的离线对照已通过。服务端尚未接入。",
         "inputs": "线性配方、命名引用、同源 join、有序 report 和嵌套报告",
         "outputs": "v1 图及新旧语义对照表",
         "design": "overview 以 run 为资源输入。read-counts 读取并输出 counts，summarize 转为 summary，describe 转为 description。首步要求 read-counts，后两步均为纯计算且各自要求 progress。按旧签名逐项核对，并比较权限并集。 同源 join 共用读取和摘要。每个分支独立建节点并按原名导出，即使操作相同也不合并。join 按名称取值，report 才按声明顺序拼接。 报告按位置绑定输入端口，标签作为展示数据保存。嵌套分支按出现位置展开，共享同一次观察和摘要。",
-        "actual": "Grid 临时副本中，旧 compile 展开引用，plan_key 提供线性步骤，v1 编译器校验端口。overview、brief、exceptions 与两条引用样例均为一个 Read 节点，末端类型为 description。 两种读取契约、引用和同操作分支共三种组合，各测失败数 0 和 2。按编译后的边执行，6 次均只调用一次合成来源，权限并集、摘要、分支文本和元数据与旧实现一致。 反转节点和绑定列表后，正序、逆序和嵌套报告仍与原版输出一致。编译计划保留原配方修订号，测试覆盖叶子标签变化前后两份独立编译结果。 标签表在读取前核对配方 ID 和修订。新旧标签表双向错配以及同修订异 ID 均被拒绝。",
-        "gap": "只验证离线图与合成来源。生产审批、热更新和真实来源尚未接入新图。",
+        "actual": "Grid 的测试适配器将配方映射到 v1 图，用合成来源核对一次读取、权限并集、顺序和嵌套文本。调用 Nexus 的 Runtime::publish 后，修改再恢复叶子标签也会使旧计划失效，无关配方保持原修订。旧 HTTP 单独验证了过期审批被拒绝。",
+        "gap": "Nexus 71752d3 无该适配器。未验证新图实际绑定、授权、撤权及真实来源。不能据此签收服务端迁移。",
         "failure": "旧编译器拒绝未知策略和混合读取契约，包括嵌套报告混用来源。v1 拒绝环和类型错误。",
-        "decision": "先做离线差异测试，保留旧入口作为对照。"
+        "decision": "保留旧入口作为对照。D-04 对 C-05 和 E-05 的依赖表示审批与发布变更后必须复测，不要求图编译器导入运行时。"
       }
     },
     {
@@ -1301,6 +1313,16 @@
       "from": "D-04"
     },
     {
+      "from": "D-04",
+      "to": "E-05",
+      "kind": "依赖"
+    },
+    {
+      "from": "D-04",
+      "to": "C-05",
+      "kind": "依赖"
+    },
+    {
       "to": "D-04",
       "kind": "依赖",
       "from": "D-05"
@@ -1411,7 +1433,18 @@
       "id": "D-04",
       "what": "拒绝配方或修订不符的报告标签表",
       "at": "2026-12-26T10:13:42.556178+00:00"
+    },
+    {
+      "revision": 7,
+      "id": "D-04",
+      "what": "登记 Nexus 代码基线和发布验证，补足审批、热更新复核依赖，分开原版回归与服务端交付",
+      "at": "2026-12-26T10:30:00.292394+00:00"
     }
   ],
-  "globalRules": "以 Nexus 71752d3 为基线。仅只读，不改 SP 和前端，不开放业务写入。蓝图不授予执行权限，待复核内容须以代码与测试为准。"
+  "globalRules": "只读服务端。不改 WEX-SP、Nexus 前端或 main，不开放业务写入。Grid 中的离线样例和本地提交不能证明远端已实现。先复核代码、依赖和测试，蓝图不授予执行权限。",
+  "source": {
+    "repository": "owla19s-ux/WEX_Nexus",
+    "branch": "nexus/readonly-prototype",
+    "commit": "71752d3123053d76742739b935d0e42fffcc9c56"
+  }
 }

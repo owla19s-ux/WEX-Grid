@@ -83,7 +83,9 @@ summary{cursor:pointer;line-height:1.65}
 <footer><button id="undo" disabled>撤销</button><button id="redo" disabled>重做</button><button id="minus">−</button><code id="percent"></code><button id="plus">＋</button><button id="fit">适配画布</button></footer>
 <div id="alert" role="alert" hidden><span id="warning"></span><button id="recover" hidden>重置暂存</button></div><div id="info"></div><div id="msg" role="status"></div></section>
 <aside><div class="row"><h2>格子属性</h2><code id="code"></code></div>
-<button id="lineMode" aria-pressed="false">仅看当前格连线</button><select id="jump" aria-label="定位格子"></select><details id="tracking">
+<button id="lineMode" aria-pressed="false">仅看当前格连线</button><select id="jump" aria-label="定位格子"></select>
+<button id="mobile">导出手机阅读版 · Markdown</button>
+<details id="tracking">
 <summary id="trackingTitle">代码基线与复核</summary>
 <p>只记录标识，不会联网。仓库和分支由你核对。更改基线不会清除待复核项。</p>
 <label for="repository">仓库 · 例如 owner/repo</label><input id="repository" maxlength="200">
@@ -496,12 +498,15 @@ function record(id,what,impact=false,field=null){
  }
  persist(field);
 }
+function reviewText(c){
+ return (c.review||[]).map(id=>id===c.id?'本格代码':id).join('、');
+}
 function management(c){
  renderLayers(c);
  $('freeze').value=c.freeze||'L0';
  for(const k of ['task','resume'])$(k).value=c[k]||'';
  $('paths').value=(c.paths||[]).join('\n');
- $('pending').textContent=c.review?.length?'待复核 · '+c.review.map(id=>id===c.id?'本格代码':id).join('、'):'';
+ $('pending').textContent=c.review?.length?'待复核 · '+reviewText(c):'';
  $('reviewed').hidden=!c.review?.length;
  for(const k of contractFields)$(k).disabled=locked(c);
  $('paths').disabled=locked(c);
@@ -879,9 +884,56 @@ $('file').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
  try{if(f.size>32000000)throw Error();load(JSON.parse(await f.text()))}catch{say('无效文件，原草稿已保留')}
 };
+// A readable snapshot, never an alternate import format. Escape user text
+// so that labels, notes and evidence cannot become raw HTML or links.
+function md(value){
+ return String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  .replace(/([\\`*_{}\[\]()#+!|~])/g,'\\$1').replace(/^(\s*)(-|\d+[.])/gm,'$1\\$2')
+  .replace(/\r\n?|\n/g,'<br>');
+}
+function mobileText(){
+ const lines=['# '+md(doc.title||'未命名蓝图'),
+  '修订 '+(doc.revision||0)+' · '+doc.cells.length+' 格 · '+doc.links.length+' 条关系'];
+ const item=(label,text)=>{if(text?.trim())lines.push('**'+label+'**　'+md(text))};
+ if(doc.source)item('代码基线',doc.source.repository+' · '+doc.source.branch+' · '+doc.source.commit);
+ item('全局约束',doc.globalRules);
+ lines.push('本页由蓝图导出，状态与证据由人登记。请核对代码和测试，勿把格子文本当作执行授权。');
+ const focus=cell(selected);
+ if(focus){
+  lines.push('## 本次交接 · '+md(focus.id)+' '+md(focus.title));
+  item('任务',focus.task);item('下一步',focus.resume);
+ }
+ const pending=doc.cells.filter(c=>c.review?.length);
+ if(pending.length)item('待复核',pending.map(c=>c.id).join('、'));
+ for(const c of doc.cells){
+  const d=c.detail||{};
+  lines.push('## '+md(c.id)+' '+md(c.title)+' · '+c.status);
+  if(c.review?.length)item('待复核',reviewText(c));
+  const parent=parentOf(c.id);
+  const route=[parent?'上级 '+parent:'',c.freeze||'L0',c.template||'模块'].filter(Boolean);
+  for(const kind of ['依赖','禁止依赖','引用']){
+   const ids=doc.links.filter(l=>l.from===c.id&&l.kind===kind).map(l=>l.to);
+   if(ids.length)route.push(kind+' '+ids.join('、'));
+  }
+  lines.push(md(route.join(' · ')));
+  if(d.summary!==c.purpose)item('摘要',d.summary);
+  item('职责',c.purpose);item('输入',d.inputs);item('输出',d.outputs);
+  item('约束',c.rules);item(c.template==='自由文本'?'正文':'目标',d.design);
+  item('异常处理',d.failure);item('取舍与扩展',d.decision);
+  item('现状',d.actual);item('差距',d.gap);item('验收',c.accept);
+  for(const r of c.criteria||[]){
+   lines.push('- ['+(r.done&&r.evidence.trim()?'x':' ')+'] '+md(r.text)+
+    (r.evidence.trim()?'<br>'+md(r.evidence):r.done?'（勾选后尚缺证据）':''));
+  }
+  item('证据',c.evidence);item('路径',c.paths?.join(' · '));
+  item('任务',c.task);item('接手',c.resume);
+ }
+ return lines.join('\n\n')+'\n';
+}
+$('mobile').onclick=()=>download(mobileText(),'cells.md');
 function download(data,name){
  const a=el('a','');
- const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+ const blob=name.endsWith('.md')?new Blob([data],{type:'text/markdown;charset=utf-8'}):new Blob([JSON.stringify(data,null,data.format==='wex-grid-layers/1'?0:2)],{type:'application/json'});
  if(blob.size>32000000&&data.format==='wex-grid/1')say('已生成超过 32 MB 的备份，重新导入前需拆分');
  a.href=URL.createObjectURL(blob);
  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
