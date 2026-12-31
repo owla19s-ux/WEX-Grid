@@ -1,3 +1,5 @@
+远程访问见 [Tailscale 设备授权](tailscale.md)。
+
 新版操作见 [JSON 文件交换与接口](exchange.md)。
 
 # WEX-Grid · 首版需求文档

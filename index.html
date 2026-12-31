@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="zh-CN">
-  <meta charset="utf-8" /><title>WEX Grid · 工程设计</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" /><meta
+    charset="utf-8"
+  /><title>WEX Grid · 工程设计</title>
   <style>
     * {
       box-sizing: border-box;
@@ -230,15 +232,115 @@
       color: #a44922;
       white-space: pre-wrap;
     }
+    #remotePanel {
+      border: 0;
+      padding: 0;
+      margin: 0;
+    }
+    #remoteBox p {
+      line-height: 1.7;
+    }
+    #grants section {
+      margin: 4px 0;
+    }
+    #secret {
+      font-family: monospace;
+      width: 100%;
+    }
+    #remoteInfo {
+      color: #af4720;
+    }
+    @media (max-width: 1080px) {
+      header {
+        height: auto;
+        flex-wrap: wrap;
+        padding: 10px;
+        gap: 5px;
+      }
+      main {
+        grid-template-columns: 175px 1fr 250px;
+      }
+    }
+    @media (max-width: 740px) {
+      main {
+        display: flex;
+        flex-direction: column;
+        height: auto;
+      }
+      #canvas {
+        height: 48vh;
+        order: -1;
+      }
+      aside {
+        max-height: 55vh;
+      }
+      header b {
+        font-size: 15px;
+      }
+      header button {
+        font-size: 12px;
+        padding: 7px;
+      }
+      #projects {
+        max-width: 155px;
+      }
+      #msg {
+        margin-left: 0;
+      }
+      #peer {
+        max-width: 100%;
+      }
+    }
   </style>
   <header>
     <b><i>⊞</i>WEX Grid</b>　<select id="projects"></select
     ><button id="new">＋ 工程</button><span id="msg"></span
     ><button id="openExchange">JSON 交换</button
     ><button onclick="editRules()">约束</button
+    ><button hidden id="remoteButton">远程访问</button
     ><button id="reload">重新读取</button
     ><button id="save" class="primary">保存工程</button>
   </header>
+  <dialog id="remoteBox">
+    <section>
+      <b>Tailscale 远程访问</b
+      ><button onclick="$('remoteBox').close()">关闭面板</button>
+    </section>
+    <p>服务地址　<strong id="remoteURL">查询中</strong></p>
+    <fieldset id="remotePanel">
+      <div id="grants"></div>
+      <section>
+        <button onclick="remoteAction('scan')">刷新设备</button
+        ><button id="stopRemote" class="danger" onclick="remoteAction('stop')">
+          关闭全部远程访问
+        </button>
+      </section>
+      <hr />
+      <p>
+        选择接收端设备。授权范围包括所有工程，关闭此面板不影响连接。重启服务后需要重新授权。
+      </p>
+      <select id="peer"></select>
+      <select id="mode">
+        <option value="read">只读</option>
+        <option value="write">读写</option>
+      </select>
+      <button id="grant" class="primary">授权并生成密钥</button>
+      <p id="remoteInfo" role="status"></p>
+      <div hidden id="secretBox">
+        <strong>请立即复制，密钥只显示一次</strong>
+        <input
+          id="secret"
+          readonly
+          onclick="this.select()"
+          autocomplete="off"
+        />
+        <p>
+          在已授权设备上打开服务地址。用户名为 grid，密码为上方密钥。AI 接口使用
+          Bearer 密钥，MCP 地址在服务地址后加 /mcp。
+        </p>
+      </div>
+    </fieldset>
+  </dialog>
   <dialog id="exchange">
     <section>
       <b>JSON 交换</b><small id="scope"></small
@@ -1245,6 +1347,94 @@
         alert(e.message);
       }
     };
+
+    const remoteBox = $("remoteBox");
+    const localUI =
+      !offline && ["127.0.0.1:8765", "localhost:8765"].includes(location.host);
+    $("remoteButton").hidden = !localUI;
+    if (document.documentElement.dataset.readonly) {
+      $("save").disabled = true;
+      $("save").textContent = "远程只读 · 可导出";
+    }
+    let peers = [];
+    async function remoteAction(action, ip = "", write = false) {
+      const output = $("remoteInfo");
+      output.textContent = "";
+      $("secretBox").hidden = true;
+      $("secret").value = "";
+      const form = $("remotePanel");
+      form.disabled = true;
+      try {
+        const state = await api("remote", { action, ip, write });
+        if (state.network) {
+          peers = state.network.devices;
+          $("peer").replaceChildren(new Option("请选择自己的设备", ""));
+          for (const d of peers)
+            $("peer").add(new Option(d.name + " · " + d.ip, d.ip));
+          if (!peers.length)
+            output.textContent =
+              "未发现其他设备。请检查 Tailscale 设备列表和访问策略。";
+        }
+        $("remoteURL").textContent = state.url || "已关闭";
+        $("remoteButton").textContent = state.url
+          ? "远程 · 已开启"
+          : "远程访问";
+        $("stopRemote").disabled = !state.url;
+        $("grants").replaceChildren();
+        for (const [addr, g] of Object.entries(state.grants)) {
+          const row = document.createElement("section"),
+            b = document.createElement("button");
+          row.textContent =
+            (peers.find((a) => a.ip === addr)?.name || "") +
+            " " +
+            addr +
+            " · " +
+            (g.write ? "读写" : "只读");
+          b.textContent = "撤销";
+          b.onclick = () => remoteAction("revoke", addr);
+          row.append(b);
+          $("grants").append(row);
+        }
+        if (state.token) {
+          $("secret").value = state.token;
+          $("secretBox").hidden = false;
+          $("mode").value = "read";
+        }
+      } catch (e) {
+        output.textContent = e.message;
+      } finally {
+        form.disabled = false;
+      }
+    }
+    $("remoteButton").onclick = async () => {
+      remoteBox.showModal();
+      await remoteAction("status");
+      if (remoteBox.open) await remoteAction("scan");
+    };
+    $("grant").onclick = () => {
+      const ip = $("peer").value,
+        write = $("mode").value === "write";
+      if (!ip) return ($("remoteInfo").textContent = "请先选择设备");
+      if (
+        confirm(
+          "授权 " +
+            ip +
+            (write ? " 读写" : " 读取") +
+            "所有工程？该设备的旧密钥将失效。",
+        )
+      )
+        remoteAction("grant", ip, write);
+    };
+    remoteBox.onclose = () => {
+      $("secret").value = "";
+      $("secretBox").hidden = true;
+    };
+    if (localUI)
+      api("remote", { action: "status" })
+        .then((s) => {
+          if (s.url) $("remoteButton").textContent = "远程 · 已开启";
+        })
+        .catch(() => {});
 
     if (offline) {
       $("projects").hidden = $("reload").hidden = true;

@@ -34,4 +34,4 @@ HTTP POST /api/工具名 和 MCP 使用相同参数。每项都要传 project（
 | set_constraints | constraints 数组和列表 revision，替换正式约束列表 |
 
 例如先调用 get_by_code 获取 AB002 的版本，再提交
-`{"project":"demo","code":"AB002","revision":"读取到的版本","changes":{"description":"检查凭证有效期"}}`（编码须在对应工程中存在）。版本不一致时重新读取并核对变更。局部写入以对象为单位，整份保存继续校验工程版本。仅监听本机，没有远程端口、历史记录或源码执行功能。
+`{"project":"demo","code":"AB002","revision":"读取到的版本","changes":{"description":"检查凭证有效期"}}`（编码须在对应工程中存在）。版本不一致时重新读取并核对变更。局部写入以对象为单位，整份保存继续校验工程版本。默认仅监听本机，可选开启 [Tailscale 远程访问](tailscale.md)。未提供历史记录或源码执行功能。

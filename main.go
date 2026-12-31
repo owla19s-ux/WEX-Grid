@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/json"
@@ -203,11 +204,18 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Forbidden", 403)
 		return
 	}
+	dispatch(w, r, false, false)
+}
+func dispatch(w http.ResponseWriter, r *http.Request, external, readOnly bool) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Frame-Options", "DENY")
 	if r.URL.Path == "/" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Write(page)
+		if readOnly {
+			w.Write(bytes.Replace(page, []byte("<html "), []byte(`<html data-readonly="true" `), 1))
+		} else {
+			w.Write(page)
+		}
 		return
 	}
 	if r.Method != "POST" {
@@ -235,6 +243,19 @@ func serve(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<20))
 	check(dec.Decode(&q) == nil && q != nil, "无效请求")
 	if rpc {
+		if readOnly && q["method"] == "tools/call" {
+			check(readable(str(obj(q["params"])["name"])), "此设备只有读取权限")
+		}
+		if readOnly && q["method"] == "tools/list" {
+			tools := []M{}
+			for _, v := range obj(mcp(q))["tools"].([]M) {
+				if readable(str(v["name"])) {
+					tools = append(tools, v)
+				}
+			}
+			enc.Encode(M{"jsonrpc": "2.0", "id": q["id"], "result": M{"tools": tools}})
+			return
+		}
 		if strings.HasPrefix(str(q["method"]), "notifications/") {
 			w.WriteHeader(202)
 			return
@@ -243,7 +264,21 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	check(strings.HasPrefix(r.URL.Path, "/api/"), "未知地址")
-	enc.Encode(run(strings.TrimPrefix(r.URL.Path, "/api/"), q))
+	op := strings.TrimPrefix(r.URL.Path, "/api/")
+	if op == "remote" {
+		if external || r.Header.Get("Origin") != "http://"+r.Host {
+			http.Error(w, "Forbidden", 403)
+			return
+		}
+		enc.Encode(remote.control(q))
+		return
+	}
+	if readOnly && !readable(op) {
+		w.WriteHeader(403)
+		enc.Encode(M{"error": "此设备只有读取权限"})
+		return
+	}
+	enc.Encode(run(op, q))
 }
 func main() {
 	if _, err := os.Stat("Projects"); os.IsNotExist(err) {

@@ -1,4 +1,6 @@
 # WEX-Grid · Windows x64 试用版
+[可选的 Tailscale 远程访问与设备授权](docs/tailscale.md)
+
  
 [0.2 文件交换与按编码接口](docs/exchange.md) · 无需启动服务也可双击 index.html 离线使用。
 
@@ -15,7 +17,7 @@
 
 ## AI 接入
 
-支持本机 Streamable HTTP 的 MCP 客户端可添加地址 http://127.0.0.1:8765/mcp 。仅监听本机，不需要密钥。本机其他程序也能读写，请勿将端口转发到公网。云端工具无法直接访问这个地址。
+支持本机 Streamable HTTP 的 MCP 客户端可添加地址 http://127.0.0.1:8765/mcp 。默认仅监听本机，本机不需要密钥。本机其他程序也能读写，请勿将端口转发到公网。云端工具无法直接访问这个地址。
 
 HTTP 客户端向 http://127.0.0.1:8765/api/工具名 发送 POST，Content-Type 为 application/json。参数与 MCP 工具相同。
 
