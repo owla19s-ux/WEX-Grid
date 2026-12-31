@@ -157,7 +157,14 @@ func (v view) context(p M, code string) M {
 			}
 		}
 	}
-	project := v.pick(p, "project")
+	project := M{}
+	for k, value := range v.pick(p, "project") {
+		switch k {
+		case "blocks", "cells", "layout", "revision", "constraints":
+			continue
+		}
+		project[k] = value
+	}
 	delete(project, "constraints")
 	return M{"project": project, "parents": parents, "constraints": filterRules(p, code, false)}
 }

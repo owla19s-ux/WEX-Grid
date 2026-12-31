@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
-	"reflect"
+
 	"testing"
 )
 
@@ -45,7 +45,7 @@ func TestCodeExchange(t *testing.T) {
 	}
 	stored := read(str(id))
 	for _, k := range []string{"custom", "layout"} {
-		if !reflect.DeepEqual(stored[k], p[k]) {
+		if rev(stored[k]) != rev(p[k]) {
 			t.Fatal(k)
 		}
 	}

@@ -64,28 +64,39 @@ func valid(p M) {
 	for _, v := range arr(p["cells"]) {
 		a := obj(v)
 		seen := map[string]bool{}
-		for _, d := range arr(a["dependencies"]) {
+		for _, d := range deps(a) {
 			s := str(d)
 			check(d == s && cell.MatchString(s) && ids[s] && s != a["id"] && !seen[s], "无效或重复依赖 "+s)
 			seen[s] = true
+		}
+		if links, ok := a["links"]; ok {
+			for code, row := range obj(links) {
+				check(seen[code], "契约缺少对应依赖 "+code)
+				obj(row)
+			}
 		}
 	}
 	validateRules(p, ids)
 	if l, ok := p["layout"]; ok {
 		for id, v := range obj(l) {
 			pos := obj(v)
-			_, x := pos["x"].(float64)
-			_, y := pos["y"].(float64)
+			x := coordinate(pos["x"])
+			y := coordinate(pos["y"])
 			check(ids[id] && x && y, "布局错误 "+id)
 		}
 	}
 }
 func read(id string) M {
 	check(key.MatchString(id), "工程标识无效")
-	b, e := os.ReadFile("Projects/" + id + ".json")
+	b, e := os.ReadFile(projectFile(id))
 	check(e == nil, "无法打开工程")
 	var p M
-	check(json.Unmarshal(b, &p) == nil, "JSON 语法错误")
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	check(json.Valid(b) && dec.Decode(&p) == nil, "JSON 语法错误")
+	for _, v := range arr(p["cells"]) {
+		trimLinks(obj(v))
+	}
 	valid(p)
 	p["revision"] = fmt.Sprintf("%x", sha256.Sum256(b))
 	return p
@@ -99,14 +110,19 @@ func run(op string, a M) any {
 	}
 	if op == "project_revision" {
 		check(key.MatchString(id), "工程标识无效")
-		b, e := os.ReadFile("Projects/" + id + ".json")
+		b, e := os.ReadFile(projectFile(id))
 		check(e == nil, "无法读取工程")
 		return M{"revision": fmt.Sprintf("%x", sha256.Sum256(b))}
 	}
 	if op == "list_projects" {
 		list := []M{}
-		files, _ := filepath.Glob("Projects/*.json")
-		for _, f := range files {
+		files, err := os.ReadDir(paths.Projects)
+		check(err == nil, "无法读取工程目录")
+		for _, entry := range files {
+			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+				continue
+			}
+			f := filepath.Join(paths.Projects, entry.Name())
 			k := strings.TrimSuffix(filepath.Base(f), ".json")
 			b, _ := os.ReadFile(f)
 			var p M
@@ -162,14 +178,14 @@ func save(id string, p M) M {
 	delete(p, "revision")
 	b, e := json.MarshalIndent(p, "", "  ")
 	check(e == nil, "编码失败")
-	f, e := os.CreateTemp("Projects", "save-")
+	f, e := os.CreateTemp(paths.Projects, "save-")
 	check(e == nil, "无法写入目录")
 	defer os.Remove(f.Name())
 	_, e = f.Write(b)
 	closed := f.Close()
 	check(e == nil && closed == nil, "写入失败")
-	check(os.Rename(f.Name(), "Projects/"+id+".json") == nil, "保存失败")
-	return M{"project": id, "revision": fmt.Sprintf("%x", sha256.Sum256(b))}
+	check(os.Rename(f.Name(), projectFile(id)) == nil, "保存失败")
+	return M{"warnings": warnings(p), "project": id, "revision": fmt.Sprintf("%x", sha256.Sum256(b))}
 }
 func mcp(q M) any {
 	switch q["method"] {
@@ -248,6 +264,7 @@ func dispatch(w http.ResponseWriter, r *http.Request, external, readOnly bool) {
 		}
 	}()
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<20))
+	dec.UseNumber()
 	check(dec.Decode(&q) == nil && q != nil, "无效请求")
 	if rpc {
 		if readOnly && q["method"] == "tools/call" {
@@ -272,6 +289,14 @@ func dispatch(w http.ResponseWriter, r *http.Request, external, readOnly bool) {
 	}
 	check(strings.HasPrefix(r.URL.Path, "/api/"), "未知地址")
 	op := strings.TrimPrefix(r.URL.Path, "/api/")
+	if op == "folders" || op == "write_export" {
+		if external || r.Header.Get("Origin") != "http://"+r.Host {
+			http.Error(w, "Forbidden", 403)
+			return
+		}
+		enc.Encode(localFiles(op, q))
+		return
+	}
 	if op == "remote" {
 		if external || r.Header.Get("Origin") != "http://"+r.Host {
 			http.Error(w, "Forbidden", 403)
@@ -288,14 +313,7 @@ func dispatch(w http.ResponseWriter, r *http.Request, external, readOnly bool) {
 	enc.Encode(run(op, q))
 }
 func main() {
-	if _, err := os.Stat("Projects"); os.IsNotExist(err) {
-		if os.Mkdir("Projects", 0700) != nil {
-			panic("无法创建 Projects")
-		}
-		if os.WriteFile("Projects/demo.json", sample, 0600) != nil {
-			panic("无法保存示例")
-		}
-	}
+	initPaths()
 	server := http.Server{Addr: "127.0.0.1:8765", Handler: http.HandlerFunc(serve), ReadHeaderTimeout: 5 * time.Second}
 	fmt.Println("http://127.0.0.1:8765")
 	panic(server.ListenAndServe())

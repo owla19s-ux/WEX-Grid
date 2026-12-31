@@ -440,9 +440,50 @@
     <label for="scenario">当前场景</label
     ><select id="scenario"></select
     ><small>仅改变查看和提取范围</small
+    ><small id="draftNotice" style="cursor: pointer; color: #ac5909"></small
+    ><button id="folderButton" hidden>目录设置</button
     ><button id="browseFields">字段目录</button
     ><button id="sceneOpen">按场景输出</button>
   </section>
+  <dialog id="checkBox">
+    <section>
+      <b>施工准备检查</b><button onclick="$('checkBox').close()">关闭</button>
+    </section>
+    <pre id="checks" style="white-space: pre-wrap"></pre>
+  </dialog>
+  <dialog id="folderBox">
+    <section>
+      <b>目录设置</b><button onclick="$('folderBox').close()">关闭</button>
+    </section>
+    <label>安装目录（只读）</label
+    ><input style="width: 100%" id="installDir" readonly />
+    <label>工程目录</label>
+    <section>
+      <input style="flex: 1" id="projectDir" /><button
+        class="picker"
+        onclick="directoryAction('pick', 'projectDir')"
+      >
+        选择目录
+      </button>
+    </section>
+    <label>输出目录</label>
+    <section>
+      <input style="flex: 1" id="outputDir" /><button
+        class="picker"
+        onclick="directoryAction('pick', 'outputDir')"
+      >
+        选择目录
+      </button>
+    </section>
+    <p>
+      三个目录不能相同或互相包含。切换目录前请保存工程。新设置在下次启动生效。
+    </p>
+    <button class="primary" onclick="directoryAction('save')">保存设置</button>
+    <pre
+      id="dirMessage"
+      style="white-space: pre-wrap; overflow-wrap: anywhere"
+    ></pre>
+  </dialog>
   <dialog id="fieldBrowser">
     <section>
       <b>字段目录</b><button onclick="$('fieldBrowser').close()">关闭</button>
@@ -517,10 +558,10 @@
 {"id":"F02-14","key":"contract","name":"公共契约","description":"板块内外共同遵守的约定","category":"板块信息","owners":["block"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△●△△△","output":"scenario"},
 {"id":"F02-15","key":"constraints","name":"局部约束","description":"适用于该板块及下级的限制","category":"板块信息","owners":["block"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"按目标向下适用","reference":"无","validation":"按类型","modes":"△△△△△","output":"always"},
 {"id":"F02-16","key":"acceptance","name":"板块验收","description":"板块整体完成条件","category":"板块信息","owners":["block"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△●△△●","output":"scenario"},
-{"id":"F03-01","key":"id","name":"唯一编码","description":"文件格子的唯一标识","category":"文件基础信息","owners":["file"],"type":"text","required":"创建时","editable":false,"source":"系统","inheritance":"无","reference":"无","validation":"非空","modes":"●●●●●","output":"always"},
+{"id":"F03-01","key":"id","name":"唯一编码","description":"文件格子的唯一标识","category":"文件基础信息","owners":["file"],"type":"text","required":"创建时、施工准备","editable":false,"source":"系统","inheritance":"无","reference":"无","validation":"合法且唯一","modes":"●●●●●","output":"always"},
 {"id":"F03-02","key":"name","name":"格子名称","description":"用于界面展示的名称","category":"文件基础信息","owners":["file"],"type":"text","required":"创建时","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"非空","modes":"●●●●●","output":"always"},
 {"id":"F03-03","key":"filename","name":"文件名称","description":"实际文件名称","category":"文件基础信息","owners":["file"],"type":"text","required":"按需","editable":false,"source":"系统","inheritance":"无","reference":"无","validation":"按类型","modes":"△△△△△","output":"scenario"},
-{"id":"F03-04","key":"file","name":"文件路径","description":"工程内相对路径","category":"文件基础信息","owners":["file"],"type":"text","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△●●●●","output":"scenario"},
+{"id":"F03-04","key":"file","name":"文件路径","description":"工程内相对路径","category":"文件基础信息","owners":["file"],"type":"text","required":"施工准备","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"工程内相对文件路径","modes":"△●●●●","output":"scenario"},
 {"id":"F03-05","key":"fileType","name":"文件类型","description":"源码、配置、测试、资源、文档等","category":"文件基础信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△△△△△","output":"scenario"},
 {"id":"F03-06","key":"language","name":"编程语言","description":"文件使用的语言","category":"文件基础信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△△△△△","output":"scenario"},
 {"id":"F03-07","key":"level","name":"所属层级","description":"文件所在的结构层级","category":"文件基础信息","owners":["file"],"type":"integer","required":"按需","editable":false,"source":"系统","inheritance":"无","reference":"无","validation":"按类型","modes":"△△△△△","output":"scenario"},
@@ -528,7 +569,7 @@
 {"id":"F03-09","key":"version","name":"文件版本","description":"当前文件版本标识","category":"文件基础信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△△△△△","output":"scenario"},
 {"id":"F04-01","key":"originalRequirements","name":"原始需求","description":"保留用户原始表达","category":"需求与功能信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"●△△△△","output":"scenario"},
 {"id":"F04-02","key":"requirementRefs","name":"关联需求","description":"引用已有需求","category":"需求与功能信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△△△△△","output":"scenario"},
-{"id":"F04-03","key":"requirements","name":"功能描述","description":"需要实现的具体功能","category":"需求与功能信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"●●●●●","output":"scenario"},
+{"id":"F04-03","key":"requirements","name":"功能描述","description":"需要实现的具体功能","category":"需求与功能信息","owners":["file"],"type":"text_or_json","required":"施工准备","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"有实际内容","modes":"●●●●●","output":"scenario"},
 {"id":"F04-04","key":"purpose","name":"设计目的","description":"功能存在的原因","category":"需求与功能信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"●△△△△","output":"scenario"},
 {"id":"F04-05","key":"scenarios","name":"使用场景","description":"在什么情况下使用","category":"需求与功能信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△△△△△","output":"scenario"},
 {"id":"F04-06","key":"triggers","name":"触发条件","description":"什么情况下开始执行","category":"需求与功能信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△△△△△","output":"scenario"},
@@ -568,7 +609,7 @@
 {"id":"F06-19","key":"concurrency","name":"并发处理","description":"同时执行时的处理规则","category":"实现与运行信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"—△△△△","output":"scenario"},
 {"id":"F07-01","key":"provides","name":"对外提供的能力","description":"其他对象可以使用的能力","category":"连接与契约信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△●△△△","output":"scenario"},
 {"id":"F07-02","key":"requires","name":"需要调用的能力","description":"本文件需要的外部能力","category":"连接与契约信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△△△△△","output":"scenario"},
-{"id":"F07-03","key":"dependencies","name":"依赖文件","description":"直接依赖的文件编码","category":"连接与契约信息","owners":["file"],"type":"references","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"编码","validation":"按类型","modes":"△●●●△","output":"scenario"},
+{"id":"F07-03","key":"dependencies","name":"依赖文件","description":"直接依赖的文件编码","category":"连接与契约信息","owners":["file"],"type":"references","required":"施工准备","editable":true,"source":"人工或 AI","inheritance":"无","reference":"编码","validation":"显式列表，允许 []","modes":"△●●●△","output":"scenario"},
 {"id":"F07-04","key":"dependents","name":"被依赖文件","description":"直接依赖本文件的对象","category":"连接与契约信息","owners":["file"],"type":"references","required":"按需","editable":false,"source":"系统","inheritance":"无","reference":"编码","validation":"按类型","modes":"△●●●△","output":"scenario"},
 {"id":"F07-05","key":"related","name":"关联文件","description":"存在其他关系的文件","category":"连接与契约信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△△△△△","output":"scenario"},
 {"id":"F07-06","key":"linkType","name":"连接类型","description":"调用、引用、订阅、数据传递等","category":"连接与契约信息","owners":["connection"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△●△△△","output":"scenario"},
@@ -592,7 +633,7 @@
 {"id":"F08-09","key":"permissions","name":"权限要求","description":"允许执行的操作范围","category":"工程约束信息","owners":["project","block","file","task"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△△△△△","output":"always"},
 {"id":"F08-10","key":"extensibility","name":"可扩展性要求","description":"未来扩展需要保留的能力","category":"工程约束信息","owners":["project","block","file","task"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△△△△△","output":"always"},
 {"id":"F08-11","key":"maintainability","name":"可维护性要求","description":"对后续维护的要求","category":"工程约束信息","owners":["project","block","file","task"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△△△△△","output":"always"},
-{"id":"F09-01","key":"acceptance","name":"验收标准","description":"判断功能是否完成的条件","category":"验证与验收信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△△●●●","output":"scenario"},
+{"id":"F09-01","key":"acceptance","name":"验收标准","description":"判断功能是否完成的条件","category":"验证与验收信息","owners":["file"],"type":"text_or_json","required":"施工准备","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"有实际内容","modes":"△△●●●","output":"scenario"},
 {"id":"F09-02","key":"cases","name":"测试用例","description":"具体测试场景","category":"验证与验收信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△△△△●","output":"scenario"},
 {"id":"F09-03","key":"testInputs","name":"测试输入","description":"测试使用的数据","category":"验证与验收信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△△△△△","output":"scenario"},
 {"id":"F09-04","key":"expected","name":"预期输出","description":"对应的正确输出","category":"验证与验收信息","owners":["file"],"type":"text_or_json","required":"按需","editable":true,"source":"人工或 AI","inheritance":"无","reference":"无","validation":"按类型","modes":"△△△△●","output":"scenario"},
@@ -678,9 +719,9 @@
       const r = await fetch("/api/" + action, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(args),
+        body: json(args),
       });
-      const a = await r.json();
+      const a = parseData(await r.text());
       if (!r.ok) throw Error(a.error);
       return a;
     }
@@ -715,74 +756,210 @@
           i++;
         }
     }
+    function parseData(text) {
+      return JSON.parse(text, (k, v, ctx) => {
+        if (
+          typeof v === "number" &&
+          (!Number.isFinite(v) ||
+            (Number.isInteger(v) && !Number.isSafeInteger(v)))
+        ) {
+          if (!ctx?.source || !JSON.rawJSON || !/^-?\d+$/.test(ctx.source))
+            throw Error(
+              "数值超出浏览器精度，请使用支持无损 JSON 的新版浏览器或改用字符串",
+            );
+          return BigInt(ctx.source);
+        }
+        return v;
+      });
+    }
+    const json = (v) =>
+      JSON.stringify(
+        v,
+        (k, x) => (typeof x === "bigint" ? JSON.rawJSON(x.toString()) : x),
+        2,
+      );
+    const depList = (a) => a.dependencies ?? [];
+    function meaningful(v) {
+      if (typeof v === "string") return !!v.trim();
+      return v && typeof v === "object" && Object.values(v).some(meaningful);
+    }
+    const five = {
+      id: "唯一编码",
+      file: "文件路径",
+      requirements: "功能描述",
+      dependencies: "依赖文件",
+      acceptance: "验收标准",
+    };
+    function readiness(a) {
+      const missing = Object.keys(five).filter((k) => {
+        if (k === "id") return !/^[A-Z]+[0-9]{3,}$/.test(a.id);
+        if (k === "dependencies") return !Array.isArray(a.dependencies);
+        if (k === "file")
+          return (
+            !a.file?.trim() ||
+            a.file.includes(":") ||
+            a.file
+              .trim()
+              .split(/[\\/]/)
+              .some((x) => !x || x === "." || x === "..")
+          );
+        return !meaningful(a[k]);
+      });
+      return {
+        required: 5,
+        completed: 5 - missing.length,
+        ready: !missing.length,
+        missing,
+        message: missing.length ? "尚未达到施工准备要求" : "五项信息已齐全",
+      };
+    }
+    function readinessLabel(a) {
+      const r = readiness(a);
+      return (
+        r.message +
+        "（" +
+        r.completed +
+        "/5）" +
+        (r.ready
+          ? ""
+          : " · 缺少或无效：" + r.missing.map((k) => five[k]).join("、"))
+      );
+    }
+    function draftNotice() {
+      const count = p.cells.filter((a) => !readiness(a).ready).length;
+      $("draftNotice").textContent = count ? count + " 项未就绪" : "";
+      $("draftNotice").title = "点击查看五项检查结果";
+    }
+    $("draftNotice").onclick = () => {
+      $("checks").textContent = p.cells
+        .filter((a) => !readiness(a).ready)
+        .map((a) => a.id + " · " + readinessLabel(a))
+        .join("\n");
+      $("checkBox").showModal();
+    };
+    function renderProjects(list, id) {
+      $("projects").replaceChildren(
+        ...list.map((a) => new Option(a.name || a.project, a.project)),
+      );
+      $("projects").value = id || "";
+    }
+    let loadTicket = 0;
+    function freeze(value) {
+      for (const tag of ["main", "header", "#bar"])
+        document.querySelector(tag).inert = value;
+    }
     async function load(id, force = false) {
-      if (busy || drag || (!force && document.activeElement === $("projects")))
+      if (!force && (busy || drag || document.activeElement === $("projects")))
         return;
       if (force && dirty && !confirm("放弃未保存的修改？")) {
-        $("projects").value = key;
+        $("projects").value = key || "";
         return;
       }
+      const ticket = ++loadTicket;
       busy = true;
+      if (force) freeze(true);
       try {
         if (!force && key && p && id === key) {
           const status = await api("project_revision", { project: key });
-          if (status.revision === p.revision) {
-            if (!dirty) message("● 已同步");
-            return;
-          }
+          if (ticket !== loadTicket || key !== id) return;
+          if (status.revision === p.revision) return;
         }
         const list = await api("list_projects");
-        $("projects").innerHTML = list
-          .map(
-            (a) =>
-              '<option value="' +
-              esc(a.project) +
-              '">' +
-              esc(a.name || a.project) +
-              "</option>",
-          )
-          .join("");
+        if (ticket !== loadTicket) return;
         id = id || list[0]?.project;
         if (!id) {
+          renderProjects(list, "");
           if (!p) create();
           return;
         }
-        $("projects").value = id;
         const data = await api("get_project", { project: id, layout: true });
-        if (!force && p && key !== id) return;
-        if (!force && p && id === key) {
-          if (data.revision === p.revision) {
-            if (!dirty) message("● 已同步");
-            return;
-          }
-          if (dirty || drag) {
-            conflict = true;
-            change();
+        if (ticket !== loadTicket || (!force && p && key !== id)) return;
+        if (!force && p) {
+          if (data.revision === p.revision) return;
+          if (dirty || drag || document.querySelector("dialog[open]")) {
+            if (dirty) {
+              conflict = true;
+              change();
+            }
             return;
           }
         }
-        if (!force && key !== id && p) return;
         const reset = key !== id || force;
         p = data;
         key = id;
         dirty = conflict = false;
         p.layout ??= {};
+        renderProjects(list, key);
         arrange();
         if (reset || !find(sel)) sel = p.cells[0]?.id || p.blocks[0]?.id || "";
         draw();
         if (reset) fit();
         message("● 已同步");
       } catch (e) {
-        message(e.message, true);
-        $("projects").value = key || "";
+        if (ticket === loadTicket) {
+          message(e.message, true);
+          $("projects").value = key || "";
+        }
       } finally {
-        busy = false;
+        if (ticket === loadTicket) busy = false;
+        if (force) freeze(false);
+      }
+    }
+    const localFiles =
+      location.protocol === "http:" &&
+      ["127.0.0.1:8765", "localhost:8765"].includes(location.host);
+    $("folderButton").hidden = !localFiles;
+    async function directoryAction(action, field) {
+      try {
+        const r = await api("folders", {
+          action,
+          projects: $("projectDir").value,
+          exports: $("outputDir").value,
+        });
+        if (action === "pick") {
+          if (r.path) $(field).value = r.path;
+          return;
+        }
+        $("installDir").value = r.install;
+        $("projectDir").value = r.next.projects;
+        $("outputDir").value = r.next.exports;
+        for (const b of document.querySelectorAll(".picker"))
+          b.hidden = !r.picker;
+        $("dirMessage").textContent =
+          "当前工程目录：" +
+          r.active.projects +
+          "\n当前输出目录：" +
+          r.active.exports +
+          (r.next.projects !== r.active.projects ||
+          r.next.exports !== r.active.exports
+            ? "\n已保存设置。停止并重启服务后生效，已有文件不会移动。"
+            : "");
+      } catch (e) {
+        $("dirMessage").textContent = e.message;
+      }
+    }
+    $("folderButton").onclick = () => {
+      $("folderBox").showModal();
+      directoryAction("status");
+    };
+    async function writeExport(files, group) {
+      try {
+        const r = await api("write_export", {
+          group: basename(),
+          scenario: group,
+          files,
+        });
+        alert("已输出 " + r.count + " 份 JSON 到\n" + r.path);
+      } catch (e) {
+        alert("输出失败：" + e.message);
       }
     }
     function create() {
       if (dirty && !confirm("放弃未保存的修改？")) return;
       const name = prompt("新工程名称")?.trim();
       if (!name) return;
+      loadTicket++;
+      busy = false;
       p = { name, description: "", blocks: [], cells: [], layout: {} };
       sel = key = "";
       conflict = false;
@@ -796,20 +973,30 @@
     $("reload").onclick = () => load(key, true);
     $("save").onclick = async () => {
       if (!p || !checkDraft()) return;
-      document.querySelector("main").inert = true;
-      document.querySelector("header").inert = true;
+      loadTicket++;
+      busy = false;
+      freeze(true);
+
       try {
         const r = await api("save_project", { project: key, data: p });
         key = r.project;
         p.revision = r.revision;
         dirty = conflict = false;
+        if (!$("projects").querySelector('option[value="' + key + '"]'))
+          $("projects").add(new Option(p.name, key));
+        $("projects").value = key;
+        $("projects").selectedOptions[0].textContent = p.name;
+        draftNotice();
         message("● 保存成功");
-        await load(key);
+        try {
+          renderProjects(await api("list_projects"), key);
+        } catch {
+          message("已保存，列表刷新失败", true);
+        }
       } catch (e) {
         message(e.message, true);
       } finally {
-        document.querySelector("main").inert = false;
-        document.querySelector("header").inert = false;
+        freeze(false);
       }
     };
     function add(prefix, isCell = false) {
@@ -832,7 +1019,6 @@
           file: "",
           requirements: "",
           instructions: "",
-          dependencies: [],
         };
         p.cells.push(a);
         arrange();
@@ -851,6 +1037,7 @@
       draw();
     }
     function draw() {
+      draftNotice();
       $("tree").innerHTML = [
         { id: "", name: p.name },
         ...all().sort((a, b) => a.id.localeCompare(b.id)),
@@ -888,7 +1075,7 @@
         p.cells
           .map((a) => {
             const { x: X, y: Y } = p.layout[a.id];
-            for (const id of a.dependencies) {
+            for (const id of depList(a)) {
               const t = p.layout[id],
                 horizontal = Math.abs(X - t.x) > Math.abs(Y - t.y),
                 dx = horizontal ? Math.sign(t.x - X) * 106 : 0,
@@ -938,7 +1125,7 @@
           " 条依赖　 拖动空白平移，滚轮缩放"
         : "从左侧新建板块，再向板块添加文件格子";
     }
-    const directory = JSON.parse($("catalog").textContent);
+    const directory = parseData($("catalog").textContent);
     const scene = $("scenario");
     for (const label of [...directory.scenarios, "全部字段"])
       scene.add(new Option(label, label));
@@ -1020,6 +1207,7 @@
           ...out,
           ...contextFor(sel),
           kind: "task",
+          readiness: t.readiness,
           main: projected(find(sel), "file"),
           dependencies: t.dependencies.map((a) => projected(a, "file")),
           dependents: t.dependents.map((a) => projected(a, "file")),
@@ -1040,6 +1228,7 @@
             .filter(Boolean)
             .join("-") + ".json",
           sceneData(scope),
+          scene.value,
         );
       } catch (e) {
         alert(e.message);
@@ -1088,7 +1277,7 @@
           let value = input.value;
           if (structured) {
             try {
-              value = JSON.parse(value);
+              value = parseData(value);
               input.setCustomValidity("");
             } catch {
               input.setCustomValidity("请填写合法 JSON");
@@ -1098,6 +1287,8 @@
           }
           ensureParent();
           data[k] = value;
+          if ($("readyStatus"))
+            $("readyStatus").textContent = readinessLabel(a);
           if (k === "name" || k === "file") graph();
         };
         input.onblur = () => {
@@ -1198,7 +1389,7 @@
               type + "-",
             );
         }
-        for (const target of a.dependencies) {
+        for (const target of depList(a)) {
           const data = a.links?.[target] ?? {};
           section(
             "connection",
@@ -1232,7 +1423,8 @@
         if (!overview.open) return;
         const missing = active
           .filter(
-            (f) => f.required === "创建时" && !String(a[f.key] || "").trim(),
+            (f) =>
+              f.required.startsWith("创建时") && !String(a[f.key] || "").trim(),
           )
           .map((f) => f.name);
         const suggestions = active
@@ -1251,7 +1443,7 @@
             filename: a.file?.split(/[\\/]/).pop(),
             level: parent(sel).length + 1,
             dependents: p.cells
-              .filter((t) => t.dependencies.includes(sel))
+              .filter((t) => depList(t).includes(sel))
               .map((t) => t.id),
           });
         summary.textContent =
@@ -1345,6 +1537,12 @@
         "</strong><code>" +
         sel +
         "</code></section>";
+      if (isCell) {
+        const info = document.createElement("small");
+        info.id = "readyStatus";
+        info.textContent = readinessLabel(a);
+        panel.append(info);
+      }
       fieldsPanel(a, ownerFor(sel));
       function btn(s, fn, cls = "") {
         const b = document.createElement("button");
@@ -1359,10 +1557,24 @@
           "beforeend",
           "<label>依赖文件 · 点击 × 解除</label>",
         );
-        for (const d of a.dependencies)
+        if (!depList(a).length) {
+          const confirmed = Array.isArray(a.dependencies);
+          btn(
+            confirmed ? "已确认无依赖 · 撤回" : "依赖待确认 · 确认无依赖",
+            () => {
+              a.dependencies = confirmed ? null : [];
+              change();
+              draw();
+            },
+          );
+        }
+        for (const d of depList(a))
           btn(d + " ×", () => {
             if (a.links) delete a.links[d];
-            a.dependencies = a.dependencies.filter((i) => i !== d);
+            a.dependencies =
+              a.dependencies.length === 1
+                ? null
+                : a.dependencies.filter((i) => i !== d);
             change();
             draw();
           });
@@ -1370,7 +1582,7 @@
         select.innerHTML =
           '<option value="">＋ 添加依赖</option>' +
           p.cells
-            .filter((t) => t !== a && !a.dependencies.includes(t.id))
+            .filter((t) => t !== a && !depList(a).includes(t.id))
             .map(
               (t) =>
                 '<option value="' +
@@ -1384,14 +1596,14 @@
             .join("");
         select.onchange = () => {
           if (select.value) {
-            a.dependencies.push(select.value);
+            (a.dependencies ??= []).push(select.value);
             change();
             draw();
           }
         };
         panel.append(select);
         panel.insertAdjacentHTML("beforeend", "<label>被以下文件依赖</label>");
-        for (const t of p.cells.filter((t) => t.dependencies.includes(sel)))
+        for (const t of p.cells.filter((t) => depList(t).includes(sel)))
           btn(t.id, () => choose(t.id));
         if (mode(defs("file").find((f) => f.key === "dependencies")) === "△") {
           const d = document.createElement("details");
@@ -1461,7 +1673,7 @@
             r.targets = r.targets.map(replace);
           for (const t of all()) t.id = replace(t.id);
           for (const t of p.cells) {
-            t.dependencies = t.dependencies.map(replace);
+            if (t.dependencies) t.dependencies = t.dependencies.map(replace);
             if (t.links)
               t.links = Object.fromEntries(
                 Object.entries(t.links).map(([k, v]) => [replace(k), v]),
@@ -1488,7 +1700,11 @@
             p.blocks = p.blocks.filter((t) => t !== a);
             p.cells = p.cells.filter((t) => t !== a);
             for (const t of p.cells)
-              t.dependencies = t.dependencies.filter((d) => d !== sel);
+              if (t.dependencies)
+                t.dependencies =
+                  t.dependencies.includes(sel) && t.dependencies.length === 1
+                    ? null
+                    : t.dependencies.filter((d) => d !== sel);
             for (const t of p.cells) if (t.links) delete t.links[sel];
             delete p.layout[sel];
             change();
@@ -1586,7 +1802,7 @@
       target === "*" ||
       target === code ||
       (isBlock(target) && code.startsWith(target));
-    const json = (v) => JSON.stringify(v, null, 2);
+
     function ensure(ok, msg) {
       if (!ok) throw Error(msg);
     }
@@ -1622,11 +1838,12 @@
           "检查编码和文件路径 " + a.id,
         );
         ensure(
-          Array.isArray(a.dependencies) &&
-            new Set(a.dependencies).size === a.dependencies.length,
+          a.dependencies == null ||
+            (Array.isArray(a.dependencies) &&
+              new Set(a.dependencies).size === a.dependencies.length),
           "依赖列表错误 " + a.id,
         );
-        for (const d of a.dependencies)
+        for (const d of depList(a))
           ensure(
             d !== a.id && ids.has(d) && !isBlock(d),
             a.id + " 缺少有效依赖 " + d + "，请同时导入关联板块",
@@ -1747,7 +1964,7 @@
               "无效编码 " + a.id,
             );
             if (!map.has(a.id)) {
-              const t = group === "cells" ? { dependencies: [] } : {};
+              const t = {};
               q[group].push(t);
               map.set(a.id, t);
             }
@@ -1778,6 +1995,14 @@
           );
         }
       }
+      for (const c of q.cells)
+        if (c.links) {
+          for (const code of Object.keys(c.links))
+            if (!depList(c).includes(code)) {
+              if (!fresh) conflicts.add(c.id + " / 移除失效契约 " + code);
+              delete c.links[code];
+            }
+        }
       verify(q);
       if (
         conflicts.size &&
@@ -1791,6 +2016,8 @@
       )
         return;
       if (fresh && dirty && !confirm("放弃当前未保存的修改？")) return;
+      loadTicket++;
+      busy = false;
       p = q;
       if (fresh) {
         key = "";
@@ -1804,6 +2031,10 @@
       change();
       $("exchange").close();
     }
+    function taskProject() {
+      const { blocks, cells, revision, layout, constraints, ...meta } = p;
+      return meta;
+    }
     function task(id) {
       const brief = ({
         id,
@@ -1815,17 +2046,15 @@
       }) => ({ id, name, file, description, interfaces, constraints });
       const main = find(id),
         parents = [];
-      for (let k = parent(id); k; k = parent(k))
-        parents.unshift(brief(find(k)));
+      for (let k = parent(id); k; k = parent(k)) parents.unshift(find(k));
       return {
         kind: "task",
-        project: { name: p.name, description: p.description },
+        project: taskProject(),
+        readiness: readiness(main),
         main,
         parents,
-        dependencies: main.dependencies.map((d) => brief(find(d))),
-        dependents: p.cells
-          .filter((a) => a.dependencies.includes(id))
-          .map(brief),
+        dependencies: depList(main).map((d) => brief(find(d))),
+        dependents: p.cells.filter((a) => depList(a).includes(id)).map(brief),
         constraints: (p.constraints || []).filter((r) =>
           r.targets.some((t) => matches(t, id)),
         ),
@@ -1880,7 +2109,14 @@
       };
       return files;
     }
-    function download(name, data) {
+    function download(name, data, group = "原始数据") {
+      if (
+        data.kind === "task" &&
+        data.readiness?.ready === false &&
+        !confirm(readinessLabel(find(sel)) + "。仍要输出供补充设计？")
+      )
+        return;
+      if (localFiles) return writeExport({ [name]: data }, group);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(
         new Blob([json(data)], { type: "application/json" }),
@@ -1908,7 +2144,13 @@
             b.onclick = () => download(name, data);
             list.append(b);
           }
-          if (window.showDirectoryPicker) {
+          if (localFiles) {
+            const b = document.createElement("button");
+            b.className = "primary";
+            b.textContent = "全部写入输出目录";
+            b.onclick = () => writeExport(files, "原始数据");
+            list.prepend(b);
+          } else if (window.showDirectoryPicker) {
             const b = document.createElement("button");
             b.className = "primary";
             b.textContent = "全部写入空目录";
@@ -1962,10 +2204,10 @@
           names = new Set(files.map((f) => f.name));
         const inputs = await Promise.all(
           files.map(async (f) =>
-            JSON.parse((await f.text()).replace(/^\uFEFF/, "")),
+            parseData((await f.text()).replace(/^\uFEFF/, "")),
           ),
         );
-        if ($("paste").value.trim()) inputs.push(JSON.parse($("paste").value));
+        if ($("paste").value.trim()) inputs.push(parseData($("paste").value));
         let order;
         for (const [i, a] of inputs.entries())
           if (a?.kind === "index") {
@@ -1988,7 +2230,7 @@
     }
     $("applyRules").onclick = () => {
       try {
-        const constraints = JSON.parse($("rulesText").value);
+        const constraints = parseData($("rulesText").value);
         ensure(Array.isArray(constraints), "请填写数组");
         verify({ ...p, constraints });
         p.constraints = constraints;
@@ -2096,6 +2338,7 @@
           if (!checkDraft()) return;
           verify(p);
           output("full");
+          draftNotice();
           dirty = false;
           message("离线 · 已请求下载");
         } catch (e) {

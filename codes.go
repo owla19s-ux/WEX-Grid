@@ -89,12 +89,19 @@ func byCode(op string, a M) any {
 			check(k != "id", "不能修改编码")
 
 		}
+		if d, changed := changes["dependencies"]; changed {
+			t["dependencies"] = d
+			trimLinks(t)
+		}
 		patchObject(t, changes)
 		valid(p)
 		save(id, p)
 		fallthrough
 	case "get_by_code":
 		out := M{"data": v.pick(t, ownerOf(code)), "revision": rev(t)}
+		if op == "update_by_code" && cell.MatchString(code) {
+			out["readiness"] = readiness(t)
+		}
 		if v.active() {
 			out["context"] = v.context(p, code)
 		}
@@ -118,35 +125,24 @@ func byCode(op string, a M) any {
 		return result
 	case "export_task":
 		check(cell.MatchString(code), "请选择文件编码")
-		parents, deps, users := []M{}, []M{}, []M{}
-		for i := 1; i < len(code) && code[i-1] >= 'A'; i++ {
-			parents = append(parents, brief(idx[code[:i]]))
+		references, users := []M{}, []M{}
+		for _, d := range deps(t) {
+			references = append(references, v.pick(brief(idx[str(d)]), "file"))
 		}
-		for _, d := range arr(t["dependencies"]) {
-			deps = append(deps, brief(idx[str(d)]))
-		}
-		for _, v := range arr(p["cells"]) {
-			for _, d := range arr(obj(v)["dependencies"]) {
+		for _, item := range arr(p["cells"]) {
+			for _, d := range deps(obj(item)) {
 				if d == code {
-					users = append(users, brief(obj(v)))
+					users = append(users, v.pick(brief(obj(item)), "file"))
 				}
 			}
 		}
-		if v.active() {
-			out := v.context(p, code)
-			out["kind"] = "task"
-			out["main"] = v.pick(t, "file")
-			for i, x := range deps {
-				deps[i] = v.pick(x, "file")
-			}
-			for i, x := range users {
-				users[i] = v.pick(x, "file")
-			}
-			out["dependencies"] = deps
-			out["dependents"] = users
-			return out
-		}
-		return M{"kind": "task", "project": M{"name": p["name"], "description": p["description"]}, "main": t, "parents": parents, "dependencies": deps, "dependents": users, "constraints": filterRules(p, code, false)}
+		out := v.context(p, code)
+		out["kind"] = "task"
+		out["main"] = v.pick(t, "file")
+		out["dependencies"] = references
+		out["dependents"] = users
+		out["readiness"] = readiness(t)
+		return out
 	}
 	panic("未知操作")
 }
