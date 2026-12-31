@@ -79,20 +79,26 @@ func byCode(op string, a M) any {
 		return M{"revision": rev(rules(p))}
 	}
 	check(t != nil, "编码不存在")
+	v := selection(a)
 	switch op {
 	case "update_by_code":
 		check(a["revision"] == rev(t), "该编码已变化，请重新读取")
 		changes := obj(a["changes"])
 		check(len(changes) > 0, "缺少变更")
-		for k, v := range changes {
+		for k := range changes {
 			check(k != "id", "不能修改编码")
-			t[k] = v
+
 		}
+		patchObject(t, changes)
 		valid(p)
 		save(id, p)
 		fallthrough
 	case "get_by_code":
-		return M{"data": t, "revision": rev(t)}
+		out := M{"data": v.pick(t, ownerOf(code)), "revision": rev(t)}
+		if v.active() {
+			out["context"] = v.context(p, code)
+		}
+		return out
 	case "get_block":
 		check(block.MatchString(code), "需要板块编码")
 		out := M{"constraints": filterRules(p, code, true)}
@@ -105,7 +111,11 @@ func byCode(op string, a M) any {
 			}
 			out[k] = items
 		}
-		return out
+		result := v.tree(out)
+		if v.active() {
+			result["context"] = v.context(p, code)
+		}
+		return result
 	case "export_task":
 		check(cell.MatchString(code), "请选择文件编码")
 		parents, deps, users := []M{}, []M{}, []M{}
@@ -122,6 +132,20 @@ func byCode(op string, a M) any {
 				}
 			}
 		}
+		if v.active() {
+			out := v.context(p, code)
+			out["kind"] = "task"
+			out["main"] = v.pick(t, "file")
+			for i, x := range deps {
+				deps[i] = v.pick(x, "file")
+			}
+			for i, x := range users {
+				users[i] = v.pick(x, "file")
+			}
+			out["dependencies"] = deps
+			out["dependents"] = users
+			return out
+		}
 		return M{"kind": "task", "project": M{"name": p["name"], "description": p["description"]}, "main": t, "parents": parents, "dependencies": deps, "dependents": users, "constraints": filterRules(p, code, false)}
 	}
 	panic("未知操作")
@@ -137,7 +161,12 @@ var codeTools = []struct{ name, desc, fields string }{
 }
 
 func schemas() []M {
-	tools := []M{}
+	filters := M{"owner": M{"type": "string"}}
+	scenarioProps(filters)
+	tools := []M{
+		{"name": "list_fields", "description": "按 owner 或场景列出字段目录", "inputSchema": M{"type": "object", "properties": filters}},
+		{"name": "get_field_definition", "description": "根据字段编号查询定义", "inputSchema": M{"type": "object", "properties": M{"id": M{"type": "string"}}, "required": []string{"id"}}},
+	}
 	for _, s := range codeTools {
 		props := M{}
 		required := append([]string{"project"}, strings.Fields(s.fields)...)
@@ -145,6 +174,8 @@ func schemas() []M {
 			props[k] = M{"type": "string"}
 		}
 		switch s.name {
+		case "get_by_code", "get_block", "export_task":
+			scenarioProps(props)
 		case "list_constraints":
 			props["code"] = M{"type": "string"}
 		case "update_by_code":

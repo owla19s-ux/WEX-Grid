@@ -1,4 +1,6 @@
 # WEX-Grid · Windows x64 试用版
+[场景切换、字段目录和按需输出](docs/scenarios.md) · [150 条候选字段](docs/field-system-v0.1.md)
+
 [可选的 Tailscale 远程访问与设备授权](docs/tailscale.md)
 
  

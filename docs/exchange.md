@@ -1,4 +1,6 @@
 # 0.2 · 用编码交换工程设计
+ 
+场景读取及嵌套字段局部修改详见[场景与字段目录](scenarios.md)。
 
 工程数据可以独立使用。双击 index.html，在“JSON 交换”里粘贴或多选文件。离线保存会下载 JSON；从本地服务打开时，保存写入 Projects。两种方式都无需模型、密钥或联网。
 
@@ -27,7 +29,7 @@ HTTP POST /api/工具名 和 MCP 使用相同参数。每项都要传 project（
 | 工具 | 附加参数及结果 |
 | --- | --- |
 | get_by_code | code，返回 data 和该对象的 revision |
-| update_by_code | code、revision、changes。仅替换指定顶层字段，禁止更改 id |
+| update_by_code | code、revision、changes。按字段更新 task、record、links，其他字段以顶层键替换，禁止更改 id |
 | get_block | code，返回本板块、全部后代及涉及的约束 |
 | export_task | code，返回单任务 JSON |
 | list_constraints | 可选 code，省略时返回全部约束及约束列表版本 |

@@ -34,9 +34,11 @@ func check(ok bool, msg string) {
 		panic(msg)
 	}
 }
-func arr(v any) []any { a, ok := v.([]any); check(ok, "需要 JSON 数组"); return a }
-func obj(v any) M     { a, ok := v.(M); check(ok && a != nil, "需要 JSON 对象"); return a }
+func arr(v any) []any   { a, ok := v.([]any); check(ok, "需要 JSON 数组"); return a }
+func obj(v any) M       { a, ok := v.(M); check(ok && a != nil, "需要 JSON 对象"); return a }
+func isText(v any) bool { _, ok := v.(string); return ok }
 func valid(p M) {
+	check(p["projection"] != true, "场景输出不能覆盖工程，请使用 update_by_code")
 	check(str(p["name"]) != "", "请填写工程名")
 	ids := map[string]bool{}
 	for _, k := range []string{"blocks", "cells"} {
@@ -47,7 +49,7 @@ func valid(p M) {
 			if k == "blocks" {
 				check(block.MatchString(id), "板块编码错误 "+id)
 			} else {
-				check(cell.MatchString(id) && str(a["file"]) != "", "检查编码或文件路径 "+id)
+				check(cell.MatchString(id) && (a["file"] == nil || isText(a["file"])), "检查编码或文件路径 "+id)
 			}
 			ids[id] = true
 		}
@@ -92,6 +94,9 @@ func run(op string, a M) any {
 	lock.Lock()
 	defer lock.Unlock()
 	id := str(a["project"])
+	if op == "list_fields" || op == "get_field_definition" {
+		return directory(op, a)
+	}
 	if op == "project_revision" {
 		check(key.MatchString(id), "工程标识无效")
 		b, e := os.ReadFile("Projects/" + id + ".json")
@@ -111,6 +116,7 @@ func run(op string, a M) any {
 		return list
 	}
 	if op == "get_project" {
+		view := selection(a)
 		p := read(id)
 		if a["layout"] != true {
 			delete(p, "layout")
@@ -119,13 +125,13 @@ func run(op string, a M) any {
 			for _, k := range []string{"blocks", "cells"} {
 				for _, v := range arr(p[k]) {
 					if obj(v)["id"] == code {
-						return v
+						return view.pick(obj(v), ownerOf(code))
 					}
 				}
 			}
 			panic("编码不存在")
 		}
-		return p
+		return view.tree(p)
 	}
 	if op != "save_project" {
 		return byCode(op, a)
@@ -180,6 +186,7 @@ func mcp(q M) any {
 				props["project"] = M{"type": "string"}
 			}
 			if s[0] == "get_project" {
+				scenarioProps(props)
 				props["code"] = M{"type": "string"}
 				schema["required"] = []string{"project"}
 			}
