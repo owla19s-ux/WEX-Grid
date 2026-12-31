@@ -1,8 +1,0 @@
-{
-  "format": "wex-grid-proposal/1",
-  "project": "WEX_Nexus · 通用内核",
-  "revision": 0,
-  "id": "D-02",
-  "before": "",
-  "resume": "先核对远端和本地提交，再验证旧组合的共享读取与重复调用语义。"
-}
