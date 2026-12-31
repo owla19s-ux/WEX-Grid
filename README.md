@@ -1,4 +1,6 @@
 # WEX-Grid · Windows x64 试用版
+ 
+[0.2 文件交换与按编码接口](docs/exchange.md) · 无需启动服务也可双击 index.html 离线使用。
 
 用网页整理文件需求和依赖，用 AI 维护同一份 JSON 设计。工作台不接触实际源代码。
 

@@ -208,13 +208,66 @@
     #projects {
       max-width: 230px;
     }
+    dialog {
+      width: min(680px, 92vw);
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      padding: 22px;
+      color: inherit;
+    }
+    dialog::backdrop {
+      background: #14273566;
+    }
+    dialog textarea {
+      font: 14px monospace;
+      height: 180px;
+      margin: 8px 0;
+    }
+    dialog button {
+      margin: 4px 5px 4px 0;
+    }
+    #feedback {
+      color: #a44922;
+      white-space: pre-wrap;
+    }
   </style>
   <header>
     <b><i>⊞</i>WEX Grid</b>　<select id="projects"></select
     ><button id="new">＋ 工程</button><span id="msg"></span
+    ><button id="openExchange">JSON 交换</button
+    ><button onclick="editRules()">约束</button
     ><button id="reload">重新读取</button
     ><button id="save" class="primary">保存工程</button>
   </header>
+  <dialog id="exchange">
+    <section>
+      <b>JSON 交换</b><small id="scope"></small
+      ><button onclick="$('exchange').close()">关闭</button>
+    </section>
+    <strong>导入</strong>　<small>可同时选择索引和多个板块文件</small>
+    <textarea id="paste" placeholder="粘贴工程、板块或单条编码 JSON"></textarea>
+    <input type="file" multiple accept=".json" id="files" />
+    <button class="primary" onclick="ingest(false)">合并到当前草稿</button
+    ><button onclick="ingest(true)">作为新工程打开</button>
+    <div id="feedback"></div>
+    <hr />
+    <strong>导出</strong><br />
+    <button onclick="output('full')">完整工程</button
+    ><button id="raw" onclick="output('raw')">编码原文</button
+    ><button id="task" onclick="output('task')">完整任务</button
+    ><button id="treeOut" onclick="output('tree')">板块及后代</button
+    ><button id="split" onclick="output('split')"></button>
+    <div id="outputs"></div>
+  </dialog>
+  <dialog id="rulesDialog">
+    <section>
+      <b>工程约束</b><button onclick="$('rulesDialog').close()">关闭</button>
+    </section>
+    <small>targets 填板块或文件编码，* 代表整个工程。</small>
+    <pre>[{"id":"R01","targets":["*"],"content":"使用 UTF-8"}]</pre>
+    <textarea id="rulesText"></textarea
+    ><button id="applyRules" class="primary">应用到草稿</button>
+  </dialog>
   <main>
     <aside>
       <section>
@@ -277,20 +330,36 @@
       if (!r.ok) throw Error(a.error);
       return a;
     }
-    function position(a) {
-      if (p.layout[a.id]) return;
-      for (let i = 0; ; i++) {
-        let X = 45 + (i % 2) * 300,
-          Y = 65 + Math.floor(i / 2) * 170;
-        if (
-          !Object.values(p.layout).some(
-            (t) => Math.abs(t.x - X) < 230 && Math.abs(t.y - Y) < 135,
+    function arrange() {
+      const taken = new Set();
+      function mark({ x, y }) {
+        for (
+          let i = Math.floor((x - 45) / 300);
+          i <= Math.ceil((x - 45) / 300);
+          i++
+        )
+          for (
+            let j = Math.floor((y - 65) / 170);
+            j <= Math.ceil((y - 65) / 170);
+            j++
           )
-        ) {
-          p.layout[a.id] = { x: X, y: Y };
-          return;
-        }
+            if (
+              Math.abs(45 + i * 300 - x) < 230 &&
+              Math.abs(65 + j * 170 - y) < 135
+            )
+              taken.add(i + 2 * j);
       }
+      Object.values(p.layout).forEach(mark);
+      let i = 0;
+      for (const a of p.cells)
+        if (!p.layout[a.id]) {
+          while (taken.has(i)) i++;
+          p.layout[a.id] = {
+            x: 45 + (i % 2) * 300,
+            y: 65 + Math.floor(i / 2) * 170,
+          };
+          i++;
+        }
     }
     async function load(id, force = false) {
       if (busy || drag || (!force && document.activeElement === $("projects")))
@@ -301,6 +370,13 @@
       }
       busy = true;
       try {
+        if (!force && key && p && id === key) {
+          const status = await api("project_revision", { project: key });
+          if (status.revision === p.revision) {
+            if (!dirty) message("● 已同步");
+            return;
+          }
+        }
         const list = await api("list_projects");
         $("projects").innerHTML = list
           .map(
@@ -319,6 +395,7 @@
         }
         $("projects").value = id;
         const data = await api("get_project", { project: id, layout: true });
+        if (!force && p && key !== id) return;
         if (!force && p && id === key) {
           if (data.revision === p.revision) {
             if (!dirty) message("● 已同步");
@@ -336,7 +413,7 @@
         key = id;
         dirty = conflict = false;
         p.layout ??= {};
-        p.cells.forEach(position);
+        arrange();
         if (reset || !find(sel)) sel = p.cells[0]?.id || p.blocks[0]?.id || "";
         draw();
         if (reset) fit();
@@ -364,7 +441,7 @@
     $("projects").onchange = (e) => load(e.target.value, true);
     $("reload").onclick = () => load(key, true);
     $("save").onclick = async () => {
-      if (!p) return;
+      if (!p || !checkDraft()) return;
       document.querySelector("main").inert = true;
       document.querySelector("header").inert = true;
       try {
@@ -404,7 +481,7 @@
           dependencies: [],
         };
         p.cells.push(a);
-        position(a);
+        arrange();
       } else p.blocks.push({ id, name, description: "" });
       change();
       choose(id);
@@ -415,6 +492,7 @@
     }
     $("add").onclick = () => p && add("");
     function choose(id) {
+      if (!checkDraft()) return;
       sel = id;
       draw();
     }
@@ -517,7 +595,8 @@
         "</code></section>";
       function field(k, label, multi = false) {
         const el = document.createElement(multi ? "textarea" : "input");
-        el.value = a[k] ?? "";
+        const structured = typeof a[k] === "object" && a[k] !== null;
+        el.value = structured ? json(a[k]) : (a[k] ?? "");
         el.id = k;
         panel.insertAdjacentHTML(
           "beforeend",
@@ -525,7 +604,17 @@
         );
         panel.append(el);
         el.oninput = () => {
-          a[k] = el.value;
+          if (structured) {
+            change();
+            try {
+              a[k] = JSON.parse(el.value);
+              el.setCustomValidity("");
+            } catch {
+              el.setCustomValidity("请保留合法 JSON");
+              el.reportValidity();
+              return;
+            }
+          } else a[k] = el.value;
           change();
           graph();
         };
@@ -544,8 +633,10 @@
       field("name", "名称");
       if (isCell) {
         field("file", "文件路径");
+        field("description", "文件职责", true);
         field("requirements", "功能需求", true);
         field("instructions", "实现说明", true);
+        field("acceptance", "验收标准", true);
         panel.insertAdjacentHTML(
           "beforeend",
           "<label>依赖文件 · 点击 × 解除</label>",
@@ -588,6 +679,15 @@
         btn(sel ? "＋ 子板块" : "＋ 板块", () => add(sel));
         if (sel) btn("＋ 文件格子", () => add(sel, true), "primary");
       }
+      for (const r of p.constraints || [])
+        if (
+          matches(r.targets[0], sel) ||
+          r.targets.some((t) => matches(t, sel))
+        ) {
+          const line = document.createElement("p");
+          line.textContent = r.id + " · " + r.content;
+          panel.append(line);
+        }
       if (sel) {
         panel.append(document.createElement("hr"));
         const move = document.createElement("select");
@@ -625,6 +725,8 @@
             move.selectedIndex = 0;
             return;
           }
+          for (const r of p.constraints || [])
+            r.targets = r.targets.map(replace);
           for (const t of all()) t.id = replace(t.id);
           for (const t of p.cells) t.dependencies = t.dependencies.map(replace);
           p.layout = Object.fromEntries(
@@ -642,6 +744,8 @@
           () => {
             if (all().some((t) => parent(t.id) === sel))
               return alert("请先清空板块");
+            if (p.constraints?.some((r) => r.targets.includes(sel)))
+              return alert("请先修改引用该编码的约束");
             if (!confirm("删除 " + sel + " 和相关连线？")) return;
             p.blocks = p.blocks.filter((t) => t !== a);
             p.cells = p.cells.filter((t) => t !== a);
@@ -736,9 +840,444 @@
         e.returnValue = true;
       }
     };
-    load();
+    const offline =
+        location.protocol === "file:" || location.protocol === "about:",
+      isBlock = (id) => /^[A-Z]+$/.test(id);
+    const matches = (target, code) =>
+      target === "*" ||
+      target === code ||
+      (isBlock(target) && code.startsWith(target));
+    const json = (v) => JSON.stringify(v, null, 2);
+    function ensure(ok, msg) {
+      if (!ok) throw Error(msg);
+    }
+    function checkDraft() {
+      const invalid = panel.querySelector(":invalid");
+      if (invalid) invalid.reportValidity();
+      return !invalid;
+    }
+    function verify(q) {
+      const ids = new Set(),
+        rules = new Set();
+      ensure(typeof q.name === "string" && q.name.trim(), "请填写工程名称");
+      for (const a of [...q.blocks, ...q.cells]) {
+        ensure(
+          typeof a.id === "string" &&
+            !ids.has(a.id) &&
+            typeof a.name === "string" &&
+            a.name.trim(),
+          "重复编码或缺少名称 " + a.id,
+        );
+        ids.add(a.id);
+      }
+      for (const a of q.blocks)
+        ensure(
+          isBlock(a.id) && (!parent(a.id) || ids.has(parent(a.id))),
+          "板块错误 " + a.id,
+        );
+      for (const a of q.cells) {
+        ensure(
+          /^[A-Z]+[0-9]{3,}$/.test(a.id) &&
+            ids.has(parent(a.id)) &&
+            typeof a.file === "string" &&
+            a.file.trim(),
+          "检查编码和文件路径 " + a.id,
+        );
+        ensure(
+          Array.isArray(a.dependencies) &&
+            new Set(a.dependencies).size === a.dependencies.length,
+          "依赖列表错误 " + a.id,
+        );
+        for (const d of a.dependencies)
+          ensure(
+            d !== a.id && ids.has(d) && !isBlock(d),
+            a.id + " 缺少有效依赖 " + d + "，请同时导入关联板块",
+          );
+      }
+      ensure(Array.isArray(q.constraints ?? []), "constraints 应为列表");
+      for (const r of q.constraints ?? []) {
+        ensure(
+          typeof r.id === "string" &&
+            r.id.trim() === r.id &&
+            r.id &&
+            !rules.has(r.id) &&
+            typeof r.content === "string" &&
+            r.content.trim() &&
+            Array.isArray(r.targets) &&
+            r.targets.length &&
+            r.targets.every((t) => t === "*" || ids.has(t)),
+          "检查约束编号、目标和内容 " + r.id,
+        );
+        rules.add(r.id);
+      }
+      for (const [k, v] of Object.entries(q.layout))
+        ensure(
+          ids.has(k) && Number.isFinite(v.x) && Number.isFinite(v.y),
+          "无效布局 " + k,
+        );
+    }
+    function mergeFiles(inputs, fresh, order) {
+      const q = fresh
+        ? {
+            name: "导入工程",
+            cells: [],
+            blocks: [],
+            constraints: [],
+            layout: {},
+          }
+        : structuredClone(p);
+      q.constraints ??= [];
+      const map = new Map([...q.blocks, ...q.cells].map((a) => [a.id, a])),
+        seen = new Map(),
+        conflicts = new Set();
+      function assign(dst, src, key) {
+        for (const [k, v] of Object.entries(src)) {
+          ensure(
+            !["__proto__", "constructor", "prototype"].includes(k),
+            "无效字段",
+          );
+          const token = key + " / " + k;
+          if (seen.has(token))
+            ensure(seen.get(token) === json(v), "多个文件字段冲突 " + token);
+          seen.set(token, json(v));
+          if (!fresh && Object.hasOwn(dst, k) && json(dst[k]) !== json(v))
+            conflicts.add(token);
+          dst[k] = v;
+        }
+      }
+      const parts = inputs.flatMap((a) => (Array.isArray(a) ? a : [a]));
+      ensure(parts.length, "没有可导入的数据");
+      for (const item of parts) {
+        ensure(
+          item &&
+            typeof item === "object" &&
+            !Array.isArray(item) &&
+            item.kind !== "task",
+          "请选择工程或编码原文，任务包只供阅读",
+        );
+        let part =
+          item.id && !item.blocks && !item.cells
+            ? { [isBlock(item.id) ? "blocks" : "cells"]: [item] }
+            : item;
+        const {
+          blocks = [],
+          cells = [],
+          constraints = [],
+          layout = {},
+          revision,
+          ...meta
+        } = part;
+        ensure(
+          ["cells", "blocks", "constraints", "layout"].some((k) =>
+            Object.hasOwn(part, k),
+          ),
+          "未找到工程结构",
+        );
+        ensure(
+          Array.isArray(blocks) &&
+            Array.isArray(cells) &&
+            Array.isArray(constraints) &&
+            layout &&
+            typeof layout === "object" &&
+            !Array.isArray(layout),
+          "工程字段类型错误",
+        );
+        assign(q, meta, "工程");
+        for (const group of ["blocks", "cells"])
+          for (const a of part[group] || []) {
+            ensure(
+              typeof a.id === "string" &&
+                (group === "blocks"
+                  ? isBlock(a.id)
+                  : /^[A-Z]+[0-9]{3,}$/.test(a.id)),
+              "无效编码 " + a.id,
+            );
+            if (!map.has(a.id)) {
+              const t = group === "cells" ? { dependencies: [] } : {};
+              q[group].push(t);
+              map.set(a.id, t);
+            }
+            assign(map.get(a.id), a, a.id);
+          }
+        for (const r of constraints) {
+          let old = q.constraints.find((t) => t.id === r.id);
+          if (!old) {
+            old = {};
+            q.constraints.push(old);
+          }
+          assign(old, r, "约束 " + r.id);
+        }
+        assign(q.layout, layout, "布局");
+      }
+      for (const id of [...map.keys()])
+        for (let k = parent(id); k && !map.has(k); k = parent(k)) {
+          const a = { id: k, name: k, description: "" };
+          q.blocks.push(a);
+          map.set(k, a);
+        }
+      if (fresh && order) {
+        for (const k of ["blocks", "cells", "constraints"]) {
+          const rank = new Map((order[k] || []).map((id, i) => [id, i]));
+          q[k].sort(
+            (a, b) =>
+              (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity),
+          );
+        }
+      }
+      verify(q);
+      if (
+        conflicts.size &&
+        !confirm(
+          "将覆盖 " +
+            conflicts.size +
+            " 个字段：\n" +
+            [...conflicts].slice(0, 12).join("\n") +
+            "\n确认合并到草稿？",
+        )
+      )
+        return;
+      if (fresh && dirty && !confirm("放弃当前未保存的修改？")) return;
+      p = q;
+      if (fresh) {
+        key = "";
+        conflict = false;
+        $("projects").selectedIndex = -1;
+      }
+      arrange();
+      sel = parts[0]?.id || p.cells[0]?.id || p.blocks[0]?.id || "";
+      draw();
+      fit();
+      change();
+      $("exchange").close();
+    }
+    function task(id) {
+      const brief = ({
+        id,
+        name,
+        file,
+        description,
+        interfaces,
+        constraints,
+      }) => ({ id, name, file, description, interfaces, constraints });
+      const main = find(id),
+        parents = [];
+      for (let k = parent(id); k; k = parent(k))
+        parents.unshift(brief(find(k)));
+      return {
+        kind: "task",
+        project: { name: p.name, description: p.description },
+        main,
+        parents,
+        dependencies: main.dependencies.map((d) => brief(find(d))),
+        dependents: p.cells
+          .filter((a) => a.dependencies.includes(id))
+          .map(brief),
+        constraints: (p.constraints || []).filter((r) =>
+          r.targets.some((t) => matches(t, id)),
+        ),
+      };
+    }
+    function blockData(code) {
+      return {
+        blocks: p.blocks.filter((a) => matches(code, a.id)),
+        cells: p.cells.filter((a) => matches(code, a.id)),
+        constraints: (p.constraints || []).filter((r) =>
+          r.targets.some((t) => matches(t, code) || matches(code, t)),
+        ),
+      };
+    }
+    function snapshot() {
+      const { revision, ...data } = p;
+      return data;
+    }
+    function splitFiles(code, base) {
+      const { layout, blocks, cells, ...meta } = code
+        ? blockData(code)
+        : snapshot();
+      const files = {},
+        root = base + (code ? "-" + code : "");
+      for (const b of blocks.filter((a) => parent(a.id) === code)) {
+        const { blocks, cells, constraints } = blockData(b.id);
+        files[base + "-" + b.id + ".json"] = { blocks, cells, constraints };
+      }
+      if (layout && Object.keys(layout).length)
+        files[root + "-layout.json"] = { layout };
+      files[root + "-index.json"] = {
+        kind: "index",
+        order: {
+          blocks: blocks.map((a) => a.id),
+          cells: cells.map((a) => a.id),
+          constraints: (meta.constraints || []).map((a) => a.id),
+        },
+        files: Object.keys(files),
+        data: {
+          ...meta,
+          constraints: (meta.constraints || []).filter(
+            (r) =>
+              !blocks.some(
+                (a) =>
+                  parent(a.id) === code &&
+                  r.targets.some((t) => matches(t, a.id) || matches(a.id, t)),
+              ),
+          ),
+          blocks: blocks.filter((a) => a.id === code),
+          cells: cells.filter((a) => parent(a.id) === code),
+        },
+      };
+      return files;
+    }
+    function download(name, data) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([json(data)], { type: "application/json" }),
+      );
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    }
+    function basename() {
+      return p.name.replace(/[\\/:*?"<>|]/g, "_").slice(0, 70);
+    }
+    function output(kind) {
+      if (!checkDraft()) return;
+      try {
+        verify(p);
+        const base = basename(),
+          prefix = base + "-" + sel;
+        if (kind === "split") {
+          const files = splitFiles(isBlock(sel) ? sel : "", base);
+          const list = $("outputs");
+          list.replaceChildren();
+          for (const [name, data] of Object.entries(files)) {
+            const b = document.createElement("button");
+            b.textContent = name;
+            b.onclick = () => download(name, data);
+            list.append(b);
+          }
+          if (window.showDirectoryPicker) {
+            const b = document.createElement("button");
+            b.className = "primary";
+            b.textContent = "全部写入空目录";
+            b.onclick = async () => {
+              try {
+                const dir = await showDirectoryPicker({ mode: "readwrite" });
+                for await (const entry of dir.keys())
+                  throw Error("请选择空目录，防止覆盖已有文件");
+                for (const [name, data] of Object.entries(files)) {
+                  const handle = await dir.getFileHandle(name, {
+                    create: true,
+                  });
+                  const stream = await handle.createWritable();
+                  await stream.write(json(data));
+                  await stream.close();
+                }
+                $("feedback").textContent =
+                  "已写入 " + Object.keys(files).length + " 个文件";
+              } catch (e) {
+                $("feedback").textContent = e.message;
+              }
+            };
+            list.prepend(b);
+          }
+          return;
+        }
+        if (kind === "full") download(base + ".json", snapshot());
+        if (kind === "raw") download(prefix + ".json", find(sel));
+        if (kind === "tree") download(prefix + "-tree.json", blockData(sel));
+        if (kind === "task") download(prefix + "-task.json", task(sel));
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+    $("openExchange").onclick = () => {
+      if (!p) return;
+      $("outputs").replaceChildren();
+      $("feedback").textContent = "";
+      $("raw").hidden = !sel;
+      $("task").hidden = !sel || isBlock(sel);
+      $("treeOut").hidden = !isBlock(sel);
+      $("split").textContent = isBlock(sel)
+        ? "拆分 " + sel + " 子板块"
+        : "拆分一级板块";
+      $("scope").textContent = p.name + " / " + (sel || "工程");
+      $("exchange").showModal();
+    };
+    async function ingest(fresh) {
+      try {
+        const files = [...$("files").files],
+          names = new Set(files.map((f) => f.name));
+        const inputs = await Promise.all(
+          files.map(async (f) =>
+            JSON.parse((await f.text()).replace(/^\uFEFF/, "")),
+          ),
+        );
+        if ($("paste").value.trim()) inputs.push(JSON.parse($("paste").value));
+        let order;
+        for (const [i, a] of inputs.entries())
+          if (a?.kind === "index") {
+            for (const f of a.files) ensure(names.has(f), "索引缺少文件 " + f);
+            order = a.order;
+            inputs[i] = a.data;
+          }
+        mergeFiles(inputs, fresh, order);
+        if (!$("exchange").open) {
+          $("paste").value = "";
+          $("files").value = "";
+        }
+      } catch (e) {
+        $("feedback").textContent = e.message;
+      }
+    }
+    function editRules() {
+      $("rulesText").value = json(p.constraints || []);
+      $("rulesDialog").showModal();
+    }
+    $("applyRules").onclick = () => {
+      try {
+        const constraints = JSON.parse($("rulesText").value);
+        ensure(Array.isArray(constraints), "请填写数组");
+        verify({ ...p, constraints });
+        p.constraints = constraints;
+        change();
+        detail();
+        $("rulesDialog").close();
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+
+    if (offline) {
+      $("projects").hidden = $("reload").hidden = true;
+      $("save").textContent = "下载工程";
+      $("save").onclick = () => {
+        try {
+          if (!checkDraft()) return;
+          verify(p);
+          output("full");
+          dirty = false;
+          message("离线 · 已请求下载");
+        } catch (e) {
+          alert(e.message);
+        }
+      };
+      p = {
+        name: "未命名工程",
+        blocks: [],
+        cells: [],
+        constraints: [],
+        layout: {},
+      };
+      key = sel = "";
+      draw();
+      message("离线模式");
+    } else load();
     setInterval(() => {
-      if (key && !document.querySelector("main").inert) load(key);
+      if (
+        key &&
+        !document.querySelector("dialog[open]") &&
+        !document.querySelector("main").inert
+      )
+        load(key);
     }, 2500);
   </script>
 </html>

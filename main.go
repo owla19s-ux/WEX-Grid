@@ -67,6 +67,7 @@ func valid(p M) {
 			seen[s] = true
 		}
 	}
+	validateRules(p, ids)
 	if l, ok := p["layout"]; ok {
 		for id, v := range obj(l) {
 			pos := obj(v)
@@ -90,6 +91,12 @@ func run(op string, a M) any {
 	lock.Lock()
 	defer lock.Unlock()
 	id := str(a["project"])
+	if op == "project_revision" {
+		check(key.MatchString(id), "工程标识无效")
+		b, e := os.ReadFile("Projects/" + id + ".json")
+		check(e == nil, "无法读取工程")
+		return M{"revision": fmt.Sprintf("%x", sha256.Sum256(b))}
+	}
 	if op == "list_projects" {
 		list := []M{}
 		files, _ := filepath.Glob("Projects/*.json")
@@ -119,7 +126,9 @@ func run(op string, a M) any {
 		}
 		return p
 	}
-	check(op == "save_project", "未知操作")
+	if op != "save_project" {
+		return byCode(op, a)
+	}
 	p := obj(a["data"])
 	valid(p)
 	if id == "" {
@@ -140,6 +149,9 @@ func run(op string, a M) any {
 			p["layout"] = l
 		}
 	}
+	return save(id, p)
+}
+func save(id string, p M) M {
 	delete(p, "revision")
 	b, e := json.MarshalIndent(p, "", "  ")
 	check(e == nil, "编码失败")
@@ -155,12 +167,12 @@ func run(op string, a M) any {
 func mcp(q M) any {
 	switch q["method"] {
 	case "initialize":
-		return M{"protocolVersion": "2025-03-26", "capabilities": M{"tools": M{}}, "serverInfo": M{"name": "WEX-Grid", "version": "0.1.0"}}
+		return M{"protocolVersion": "2025-03-26", "capabilities": M{"tools": M{}}, "serverInfo": M{"name": "WEX-Grid", "version": "0.2.0"}}
 	case "ping":
 		return M{}
 	case "tools/list":
-		tools := []M{}
-		for _, s := range [][]string{{"list_projects", "列出工程"}, {"get_project", "传 project 读取工程，可用 code 查询单个板块或格子。默认省略 layout。"}, {"save_project", "整份保存。新建省略 project。修改须传 project 和完整 data，保留原 revision 与其他字段。省略 layout 自动保留布局。data 示例 " + string(sample)}} {
+		tools := schemas()
+		for _, s := range [][]string{{"list_projects", "列出工程"}, {"get_project", "传 project 读取工程，可用 code 查询单个编码。默认省略 layout。"}, {"save_project", "整份保存。新建省略 project。修改须传 project 和完整 data，保留原 revision 与其他字段。省略 layout 自动保留布局。data 示例 " + string(sample)}} {
 			props := M{}
 			schema := M{"type": "object", "properties": props}
 			if s[0] != "list_projects" {
@@ -220,7 +232,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}()
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<20))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<20))
 	check(dec.Decode(&q) == nil && q != nil, "无效请求")
 	if rpc {
 		if strings.HasPrefix(str(q["method"]), "notifications/") {
