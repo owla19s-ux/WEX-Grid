@@ -2008,7 +2008,7 @@
     }
     let loadTicket = 0;
     function freeze(value) {
-      for (const tag of ["main", "header", "#bar"])
+      for (const tag of ["main", "header", "#bar", "#tools"])
         document.querySelector(tag).inert = value;
     }
     async function load(id, force = false) {
@@ -2554,7 +2554,7 @@
     $("projects").onchange = (e) => load(e.target.value, true);
     $("reload").onclick = () => load(key, true);
     $("save").onclick = async () => {
-      if (!p || !checkDraft()) return;
+      if (!p || main.inert || drag || !checkDraft()) return;
       loadTicket++;
       busy = false;
       freeze(true);
@@ -2782,6 +2782,8 @@
               value = parseData(value);
               input.setCustomValidity("");
             } catch {
+              dirty = true;
+              message("有未完成的 JSON，请修正后保存", true);
               input.setCustomValidity("请填写合法 JSON");
               input.reportValidity();
               return;
@@ -3721,17 +3723,21 @@
       if (
         homeOpen() ||
         !p ||
-        document.querySelector("dialog[open]") ||
-        e.target.closest("input,textarea,select")
+        document.querySelector("dialog[open]")
       )
         return;
-      if (e.ctrlKey || e.metaKey) {
-        const k = e.key.toLowerCase();
-        if (!["s", "z", "y"].includes(k)) return;
+      const shortcut = e.ctrlKey || e.metaKey;
+      if (shortcut && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        $(
-          k === "s" ? "save" : k === "y" || e.shiftKey ? "redo" : "undo",
-        ).click();
+        if (!main.inert && !drag) $("save").click();
+        return;
+      }
+      if (main.inert || drag || e.target.closest("input,textarea,select")) return;
+      if (shortcut) {
+        const k = e.key.toLowerCase();
+        if (!["z", "y"].includes(k)) return;
+        e.preventDefault();
+        $(k === "y" || e.shiftKey ? "redo" : "undo").click();
       }
       if (e.key === "Escape") {
         $("multi").classList.remove("active");
@@ -3793,6 +3799,15 @@
               new Set(a.dependencies).size === a.dependencies.length),
           "依赖列表错误 " + a.id,
         );
+        if (Object.hasOwn(a, "links")) {
+          const record = (v) => v && typeof v === "object" && !Array.isArray(v);
+          ensure(
+            record(a.links) && Object.entries(a.links).every(
+              ([id, contract]) => depList(a).includes(id) && record(contract),
+            ),
+            "连接契约应为按依赖编码保存的对象 " + a.id,
+          );
+        }
         for (const d of depList(a))
           ensure(
             d !== a.id && ids.has(d) && !isBlock(d),

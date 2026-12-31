@@ -49,8 +49,19 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         t.click('.card[data-id="AB002"]')
         assert '依赖文件' in t.inner_text('#readyStatus')
         t.fill('#requirements','changed')
-        t.click('#save')
-        t.wait_for_function('!dirty')
+        # A slow save must not clear edits made through undo or a second shortcut.
+        t.evaluate("""()=>{const orig=window.fetch;window.fetch=async(...args)=>{
+            if(args[0]==='/api/save_project'){
+              window.fetch=orig;await new Promise(r=>window.finishSave=r)
+            }return orig(...args)
+        }}""")
+        t.press('#requirements','Control+s')
+        t.wait_for_function('!!window.finishSave')
+        t.keyboard.press('Control+z')
+        assert t.evaluate("find('AB002').requirements")=='changed'
+        assert t.evaluate("document.querySelector('#tools').inert")
+        t.evaluate('finishSave()')
+        t.wait_for_function('!dirty && !document.querySelector("main").inert')
         projects = root/'WEX-Grid-Data'/'Projects'
         stored = json.loads((projects/'other.json').read_text())
         assert stored['externalID']==9007199254740993
@@ -143,6 +154,17 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         t.wait_for_selector('.card')
         assert t.evaluate('p.constraints[0].content')=='使用本地数据'
         assert t.evaluate('p.cells[0].links.A002.target')=='register()'
+        assert t.evaluate("""()=>{
+          for(const links of [null, [], {A002:"bad"}, {A002:[]}]) {
+            const q=structuredClone(p);
+            q.cells[0].links=links;
+            try {verify(q); return false} catch(e) {
+              if(!e.message.includes('连接契约')) throw e
+            }
+          }
+          verify(p);
+          return true
+        }""")
         browser.close()
     finally:
         server.terminate()
