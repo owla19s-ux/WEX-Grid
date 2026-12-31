@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><title>WEX Grid · 工程设计</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font:
+        14px "Segoe UI",
+        "Microsoft YaHei",
+        sans-serif;
+      color: #1c3045;
+      --accent: #007e70;
+      --line: #dfe6eb;
+    }
+    header,
+    section,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    header {
+      height: 64px;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    b {
+      font-size: 18px;
+      letter-spacing: 0.5px;
+    }
+    b i {
+      font-style: normal;
+      background: var(--accent);
+      color: white;
+      border-radius: 9px;
+      padding: 4px 8px;
+      margin-right: 8px;
+    }
+    button,
+    input,
+    textarea,
+    select {
+      font: inherit;
+      color: inherit;
+      border: 1px solid #d5dfe6;
+      border-radius: 7px;
+      background: white;
+      padding: 8px 11px;
+      outline-color: var(--accent);
+    }
+    button {
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover,
+    .active {
+      background: #e1f4ef;
+      color: #00695c;
+    }
+    button.primary {
+      background: var(--accent);
+      color: white;
+      border-color: transparent;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 220px 1fr 302px;
+      height: calc(100vh - 64px);
+    }
+    aside {
+      padding: 18px;
+      overflow: auto;
+    }
+    section {
+      justify-content: space-between;
+      margin-bottom: 15px;
+    }
+    small,
+    label,
+    #msg {
+      font-size: 12px;
+      color: #64798d;
+    }
+    #msg {
+      margin-left: auto;
+    }
+    #msg.warn {
+      color: #b34e14;
+    }
+    #tree button {
+      display: block;
+      width: 100%;
+      border: none;
+      text-align: left;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding-block: 10px;
+    }
+    code {
+      font: 600 12px monospace;
+      color: #067769;
+      margin-right: 8px;
+    }
+    #canvas {
+      position: relative;
+      overflow: hidden;
+      touch-action: none;
+      background: radial-gradient(#ccd8df 1px, transparent 1px) #f5f8fa;
+      background-size: 20px 20px;
+      cursor: grab;
+      border-inline: 1px solid var(--line);
+    }
+    #world,
+    svg {
+      position: absolute;
+      transform-origin: 0 0;
+      overflow: visible;
+    }
+    svg {
+      pointer-events: none;
+    }
+    .card {
+      position: absolute;
+      width: 206px;
+      height: 109px;
+      text-align: left;
+      padding: 14px;
+      border-radius: 12px;
+      box-shadow: 0 3px 9px #1937460b;
+      cursor: move;
+      user-select: none;
+    }
+    .card strong,
+    .card small {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 8px;
+    }
+    .card strong {
+      font-size: 16px;
+    }
+    .card span {
+      float: right;
+      color: #627483;
+      font-size: 12px;
+    }
+    .card.active {
+      background: white;
+      outline: 2px solid var(--accent);
+    }
+    .card code {
+      padding: 3px 6px;
+      background: #def4ec;
+      border-radius: 4px;
+    }
+    footer {
+      position: absolute;
+      bottom: 18px;
+      left: 18px;
+      background: white;
+      padding: 5px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px #20385015;
+    }
+    footer button {
+      border: 0;
+    }
+    label {
+      display: block;
+      margin: 14px 0 6px;
+    }
+    aside input,
+    textarea,
+    aside select {
+      width: 100%;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 80px;
+      line-height: 1.6;
+    }
+    #detail button {
+      margin: 4px 4px 0 0;
+    }
+    .danger {
+      color: #b13333;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid var(--line);
+      margin: 18px 0;
+    }
+    #hint {
+      position: absolute;
+      left: 20px;
+      top: 16px;
+      background: #f5f8fae6;
+      padding: 4px;
+    }
+    #projects {
+      max-width: 230px;
+    }
+  </style>
+  <header>
+    <b><i>⊞</i>WEX Grid</b>　<select id="projects"></select
+    ><button id="new">＋ 工程</button><span id="msg"></span
+    ><button id="reload">重新读取</button
+    ><button id="save" class="primary">保存工程</button>
+  </header>
+  <main>
+    <aside>
+      <section>
+        <strong>工程结构</strong><button id="add">＋ 板块</button>
+      </section>
+      <div id="tree"></div>
+    </aside>
+    <div id="canvas">
+      <div id="world"></div>
+      <small id="hint"></small>
+      <footer>
+        <button id="minus">−</button><small id="scale"></small
+        ><button id="plus">＋</button><button id="fit">适应画布</button>
+      </footer>
+    </div>
+    <aside id="detail"></aside>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      esc = (s) =>
+        String(s ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll('"', "&quot;");
+    let p,
+      key,
+      sel = "",
+      dirty = false,
+      busy = false,
+      x = 0,
+      y = 0,
+      z = 1,
+      drag,
+      conflict = false;
+    const canvas = $("canvas"),
+      world = $("world"),
+      panel = $("detail"),
+      all = () => [...p.blocks, ...p.cells],
+      find = (id) => all().find((a) => a.id === id),
+      parent = (id) =>
+        /\d/.test(id) ? id.replace(/\d+$/, "") : id.slice(0, -1);
+    function message(s, w = false) {
+      $("msg").textContent = s;
+      $("msg").className = w ? "warn" : "";
+    }
+    function change() {
+      dirty = true;
+      message(
+        conflict ? "有外部修改，请先保留草稿再重新读取" : "有未保存修改",
+        true,
+      );
+    }
+    async function api(action, args = {}) {
+      const r = await fetch("/api/" + action, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(args),
+      });
+      const a = await r.json();
+      if (!r.ok) throw Error(a.error);
+      return a;
+    }
+    function position(a) {
+      if (p.layout[a.id]) return;
+      for (let i = 0; ; i++) {
+        let X = 45 + (i % 2) * 300,
+          Y = 65 + Math.floor(i / 2) * 170;
+        if (
+          !Object.values(p.layout).some(
+            (t) => Math.abs(t.x - X) < 230 && Math.abs(t.y - Y) < 135,
+          )
+        ) {
+          p.layout[a.id] = { x: X, y: Y };
+          return;
+        }
+      }
+    }
+    async function load(id, force = false) {
+      if (busy || drag || (!force && document.activeElement === $("projects")))
+        return;
+      if (force && dirty && !confirm("放弃未保存的修改？")) {
+        $("projects").value = key;
+        return;
+      }
+      busy = true;
+      try {
+        const list = await api("list_projects");
+        $("projects").innerHTML = list
+          .map(
+            (a) =>
+              '<option value="' +
+              esc(a.project) +
+              '">' +
+              esc(a.name || a.project) +
+              "</option>",
+          )
+          .join("");
+        id = id || list[0]?.project;
+        if (!id) {
+          if (!p) create();
+          return;
+        }
+        $("projects").value = id;
+        const data = await api("get_project", { project: id, layout: true });
+        if (!force && p && id === key) {
+          if (data.revision === p.revision) {
+            if (!dirty) message("● 已同步");
+            return;
+          }
+          if (dirty || drag) {
+            conflict = true;
+            change();
+            return;
+          }
+        }
+        if (!force && key !== id && p) return;
+        const reset = key !== id || force;
+        p = data;
+        key = id;
+        dirty = conflict = false;
+        p.layout ??= {};
+        p.cells.forEach(position);
+        if (reset || !find(sel)) sel = p.cells[0]?.id || p.blocks[0]?.id || "";
+        draw();
+        if (reset) fit();
+        message("● 已同步");
+      } catch (e) {
+        message(e.message, true);
+        $("projects").value = key || "";
+      } finally {
+        busy = false;
+      }
+    }
+    function create() {
+      if (dirty && !confirm("放弃未保存的修改？")) return;
+      const name = prompt("新工程名称")?.trim();
+      if (!name) return;
+      p = { name, description: "", blocks: [], cells: [], layout: {} };
+      sel = key = "";
+      conflict = false;
+      $("projects").selectedIndex = -1;
+      draw();
+      fit();
+      change();
+    }
+    $("new").onclick = create;
+    $("projects").onchange = (e) => load(e.target.value, true);
+    $("reload").onclick = () => load(key, true);
+    $("save").onclick = async () => {
+      if (!p) return;
+      document.querySelector("main").inert = true;
+      document.querySelector("header").inert = true;
+      try {
+        const r = await api("save_project", { project: key, data: p });
+        key = r.project;
+        p.revision = r.revision;
+        dirty = conflict = false;
+        message("● 保存成功");
+        await load(key);
+      } catch (e) {
+        message(e.message, true);
+      } finally {
+        document.querySelector("main").inert = false;
+        document.querySelector("header").inert = false;
+      }
+    };
+    function add(prefix, isCell = false) {
+      let id,
+        i = 0;
+      do {
+        id =
+          prefix +
+          (isCell
+            ? String(++i).padStart(3, "0")
+            : String.fromCharCode(65 + i++));
+      } while (find(id));
+      if (!isCell && i > 26) return alert("同级最多 26 个板块");
+      const name = prompt(id + " 名称")?.trim();
+      if (!name) return;
+      if (isCell) {
+        const a = {
+          id,
+          name,
+          file: "",
+          requirements: "",
+          instructions: "",
+          dependencies: [],
+        };
+        p.cells.push(a);
+        position(a);
+      } else p.blocks.push({ id, name, description: "" });
+      change();
+      choose(id);
+      if (isCell) {
+        fit();
+        $("file").focus();
+      }
+    }
+    $("add").onclick = () => p && add("");
+    function choose(id) {
+      sel = id;
+      draw();
+    }
+    function draw() {
+      $("tree").innerHTML = [
+        { id: "", name: p.name },
+        ...all().sort((a, b) => a.id.localeCompare(b.id)),
+      ]
+        .map(
+          (a) =>
+            '<button data-id="' +
+            a.id +
+            '" class="' +
+            (sel === a.id ? "active" : "") +
+            '" style="padding-left:' +
+            (6 + parent(a.id).length * 13) +
+            'px"><code>' +
+            (a.id || "▦") +
+            "</code>" +
+            esc(a.name) +
+            "</button>",
+        )
+        .join("");
+      $("tree")
+        .querySelectorAll("button")
+        .forEach(
+          (b) =>
+            (b.onclick = () => {
+              choose(b.dataset.id);
+              if (p.layout[sel]) fit();
+            }),
+        );
+      graph();
+      detail();
+    }
+    function graph() {
+      const edges = [];
+      world.innerHTML =
+        p.cells
+          .map((a) => {
+            const { x: X, y: Y } = p.layout[a.id];
+            for (const id of a.dependencies) {
+              const t = p.layout[id],
+                horizontal = Math.abs(X - t.x) > Math.abs(Y - t.y),
+                dx = horizontal ? Math.sign(t.x - X) * 106 : 0,
+                dy = horizontal ? 0 : Math.sign(t.y - Y) * 58;
+              edges.push(
+                '<path d="M' +
+                  (X + 103 + dx) +
+                  " " +
+                  (Y + 54 + dy) +
+                  " L" +
+                  (t.x + 103 - dx) +
+                  " " +
+                  (t.y + 54 - dy) +
+                  '" stroke="' +
+                  ([a.id, id].includes(sel) ? "#007e70" : "#9daebc") +
+                  '" stroke-width="2" marker-end="url(#arrow)"/>',
+              );
+            }
+            return (
+              '<button class="card ' +
+              (sel === a.id ? "active" : "") +
+              '" data-id="' +
+              a.id +
+              '" style="left:' +
+              X +
+              "px;top:" +
+              Y +
+              'px"><span>' +
+              esc(find(parent(a.id)).name.slice(0, 7)) +
+              "</span><code>" +
+              a.id +
+              "</code><strong>" +
+              esc(a.name) +
+              "</strong><small>" +
+              esc(a.file || "待填写文件路径") +
+              "</small></button>"
+            );
+          })
+          .join("") +
+        '<svg width="1" height="1"><defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#007e70"/></marker></defs>' +
+        edges.join("") +
+        "</svg>";
+      $("hint").textContent = p.cells.length
+        ? p.cells.length +
+          " 个文件 · " +
+          edges.length +
+          " 条依赖　 拖动空白平移，滚轮缩放"
+        : "从左侧新建板块，再向板块添加文件格子";
+    }
+    function detail() {
+      const a = find(sel) || p,
+        isCell = p.cells.includes(a);
+      panel.innerHTML =
+        "<section><strong>" +
+        (isCell ? "文件格子" : sel ? "板块说明" : "工程信息") +
+        "</strong><code>" +
+        sel +
+        "</code></section>";
+      function field(k, label, multi = false) {
+        const el = document.createElement(multi ? "textarea" : "input");
+        el.value = a[k] ?? "";
+        el.id = k;
+        panel.insertAdjacentHTML(
+          "beforeend",
+          '<label for="' + k + '">' + label + "</label>",
+        );
+        panel.append(el);
+        el.oninput = () => {
+          a[k] = el.value;
+          change();
+          graph();
+        };
+        el.onblur = () => {
+          const node = $("tree").querySelector('[data-id="' + sel + '"]');
+          if (node) node.lastChild.textContent = a.name;
+        };
+      }
+      function btn(s, fn, cls = "") {
+        const b = document.createElement("button");
+        b.textContent = s;
+        b.onclick = fn;
+        b.className = cls;
+        panel.append(b);
+      }
+      field("name", "名称");
+      if (isCell) {
+        field("file", "文件路径");
+        field("requirements", "功能需求", true);
+        field("instructions", "实现说明", true);
+        panel.insertAdjacentHTML(
+          "beforeend",
+          "<label>依赖文件 · 点击 × 解除</label>",
+        );
+        for (const d of a.dependencies)
+          btn(d + " ×", () => {
+            a.dependencies = a.dependencies.filter((i) => i !== d);
+            change();
+            draw();
+          });
+        const select = document.createElement("select");
+        select.innerHTML =
+          '<option value="">＋ 添加依赖</option>' +
+          p.cells
+            .filter((t) => t !== a && !a.dependencies.includes(t.id))
+            .map(
+              (t) =>
+                '<option value="' +
+                t.id +
+                '">' +
+                t.id +
+                " " +
+                esc(t.name) +
+                "</option>",
+            )
+            .join("");
+        select.onchange = () => {
+          if (select.value) {
+            a.dependencies.push(select.value);
+            change();
+            draw();
+          }
+        };
+        panel.append(select);
+        panel.insertAdjacentHTML("beforeend", "<label>被以下文件依赖</label>");
+        for (const t of p.cells.filter((t) => t.dependencies.includes(sel)))
+          btn(t.id, () => choose(t.id));
+      } else {
+        field("description", "说明与约束", true);
+        btn(sel ? "＋ 子板块" : "＋ 板块", () => add(sel));
+        if (sel) btn("＋ 文件格子", () => add(sel, true), "primary");
+      }
+      if (sel) {
+        panel.append(document.createElement("hr"));
+        const move = document.createElement("select");
+        move.innerHTML =
+          "<option disabled selected>移动到其他板块…</option>" +
+          [...(isCell ? [] : [{ id: "", name: "顶层" }]), ...p.blocks]
+            .filter((b) => b.id !== parent(sel) && !b.id.startsWith(sel))
+            .map(
+              (b) =>
+                '<option value="' +
+                b.id +
+                '">' +
+                b.id +
+                " " +
+                esc(b.name) +
+                "</option>",
+            )
+            .join("");
+        move.onchange = () => {
+          let i = 0,
+            id;
+          do {
+            id =
+              move.value +
+              (isCell
+                ? String(++i).padStart(3, "0")
+                : String.fromCharCode(65 + i++));
+          } while (find(id));
+          if (!isCell && i > 26) return alert("同级最多 26 个板块");
+          const replace = (k) =>
+            (isCell ? k === sel : k.startsWith(sel))
+              ? id + k.slice(sel.length)
+              : k;
+          if (!confirm("将 " + sel + " 调整为 " + id + " 并同步更新关联？")) {
+            move.selectedIndex = 0;
+            return;
+          }
+          for (const t of all()) t.id = replace(t.id);
+          for (const t of p.cells) t.dependencies = t.dependencies.map(replace);
+          p.layout = Object.fromEntries(
+            Object.entries(p.layout).map(([k, v]) => [replace(k), v]),
+          );
+          change();
+          choose(id);
+        };
+        panel.append(move);
+      }
+      if (sel) {
+        panel.append(document.createElement("hr"));
+        btn(
+          "删除" + sel,
+          () => {
+            if (all().some((t) => parent(t.id) === sel))
+              return alert("请先清空板块");
+            if (!confirm("删除 " + sel + " 和相关连线？")) return;
+            p.blocks = p.blocks.filter((t) => t !== a);
+            p.cells = p.cells.filter((t) => t !== a);
+            for (const t of p.cells)
+              t.dependencies = t.dependencies.filter((d) => d !== sel);
+            delete p.layout[sel];
+            change();
+            choose(parent(sel));
+          },
+          "danger",
+        );
+      }
+    }
+    function view() {
+      world.style.transform =
+        "translate(" + x + "px," + y + "px) scale(" + z + ")";
+      $("scale").textContent = Math.round(z * 100) + "%";
+    }
+    function fit() {
+      const points = Object.values(p.layout);
+      if (!points.length) {
+        x = y = 0;
+        z = 1;
+        return view();
+      }
+      const xs = points.map((t) => t.x),
+        ys = points.map((t) => t.y),
+        l = Math.min(...xs),
+        t = Math.min(...ys),
+        w = Math.max(...xs) - l + 206,
+        h = Math.max(...ys) - t + 109;
+      z = Math.min(
+        1.2,
+        (canvas.clientWidth - 60) / w,
+        (canvas.clientHeight - 130) / h,
+      );
+      z = Math.max(0.05, z);
+      x = (canvas.clientWidth - w * z) / 2 - l * z;
+      y = (canvas.clientHeight - h * z) / 2 - t * z;
+      view();
+    }
+    function zoom(f, X = canvas.clientWidth / 2, Y = canvas.clientHeight / 2) {
+      const n = Math.max(0.05, Math.min(3, z * f));
+      x = X - ((X - x) * n) / z;
+      y = Y - ((Y - y) * n) / z;
+      z = n;
+      view();
+    }
+    $("plus").onclick = () => zoom(1.2);
+    $("minus").onclick = () => zoom(1 / 1.2);
+    $("fit").onclick = fit;
+    canvas.onwheel = (e) => {
+      e.preventDefault();
+      const r = canvas.getBoundingClientRect();
+      zoom(e.deltaY > 0 ? 0.9 : 1.1, e.clientX - r.left, e.clientY - r.top);
+    };
+    canvas.onpointerdown = (e) => {
+      if (!p || e.target.closest("footer")) return;
+      const id = e.target.closest(".card")?.dataset.id;
+      canvas.setPointerCapture(e.pointerId);
+      if (id) choose(id);
+      drag = {
+        id,
+        X: e.clientX,
+        Y: e.clientY,
+        ...(id ? p.layout[id] : { x, y }),
+      };
+    };
+    canvas.onpointermove = (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.X,
+        dy = e.clientY - drag.Y;
+      if (drag.id) {
+        if (dx || dy) {
+          Object.assign(p.layout[drag.id], {
+            x: drag.x + dx / z,
+            y: drag.y + dy / z,
+          });
+          change();
+          graph();
+        }
+      } else {
+        x = drag.x + dx;
+        y = drag.y + dy;
+        view();
+      }
+    };
+    canvas.onlostpointercapture = () => (drag = null);
+    window.onbeforeunload = (e) => {
+      if (dirty) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    };
+    load();
+    setInterval(() => {
+      if (key && !document.querySelector("main").inert) load(key);
+    }, 2500);
+  </script>
+</html>

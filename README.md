@@ -1,8 +1,34 @@
-# WEX-Grid · 软件工程设计工作台
+# WEX-Grid · Windows x64 试用版
 
-人用网页画布组织工程，AI 通过 Windows 后台服务按编码维护设计。关闭网页后，AI 仍可读写同一份 `.json` 工程文件。工作台只记录源码路径和设计要求。
+用网页整理文件需求和依赖，用 AI 维护同一份 JSON 设计。工作台不接触实际源代码。
 
-当前处于需求阶段。
+## 启动与保存
 
-- [首版需求文档与验收流程](docs/requirements.md)
-- [完整 JSON 工程示例](examples/project.json)
+1. 将压缩包完整解压到本机可写目录，双击 Start.cmd。首次启动会创建 Projects 文件夹和人物模拟示例。程序未签名。
+2. 浏览器打开 http://127.0.0.1:8765 。从左侧选择板块创建子板块或格子。在右侧填写路径、需求和实现说明，选择依赖文件。箭头从当前文件指向依赖项。
+3. 拖动格子调整位置，滚轮缩放。点击“保存工程”后再关闭网页。未保存的内容仅在当前页面中。网页关闭后服务继续运行，重新打开上面的网址即可。双击 Stop.cmd 停止本目录服务。
+4. 只启动后台可运行 WEX-Grid.exe --background。服务固定使用 8765 端口，同一时间只运行一份。升级前停止服务并备份 Projects 文件夹。
+
+每个工程是一个 UTF-8 JSON 文件。需要手动拷入时先停止服务，文件名使用 1 至 48 个小写英文字母、数字、下划线或短横线，加 .json。工程显示名称支持中文。已有布局单独保存在 layout 中。请勿同时用外部编辑器和服务写同一文件。
+
+## AI 接入
+
+支持本机 Streamable HTTP 的 MCP 客户端可添加地址 http://127.0.0.1:8765/mcp 。仅监听本机，不需要密钥。本机其他程序也能读写，请勿将端口转发到公网。云端工具无法直接访问这个地址。
+
+HTTP 客户端向 http://127.0.0.1:8765/api/工具名 发送 POST，Content-Type 为 application/json。参数与 MCP 工具相同。
+
+| 工具 | 请求体 |
+| --- | --- |
+| list_projects | {} |
+| get_project | {"project":"demo"}，可加 "code":"AB002" 查询单项 |
+| save_project | {"data":{"name":"新工程","blocks":[],"cells":[]}} 新建 |
+
+编辑现有工程先用 get_project 读取整份数据。修改后用 save_project 传回同一 project 和完整 data，保留 revision 以及其他字段。省略 layout 时保留同编码布局。改编码时用 HTTP get_project 加 "layout":true 读出布局，并同步更新布局键和所有依赖。版本冲突时先复制未保存的内容，重新读取后再合并。网页空闲时约每 2.5 秒检查一次更新。
+
+## 从仓库构建
+
+使用 Go 1.23，无外部依赖。在 Windows x64 仓库目录执行以下命令，随后运行 Start.cmd。
+
+    go build -ldflags="-H windowsgui -s -w" -o WEX-Grid.exe .
+
+[需求文档](docs/requirements.md) · [示例](examples/project.json)
