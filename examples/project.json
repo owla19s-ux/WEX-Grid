@@ -1,0 +1,68 @@
+{
+  "name": "人物模拟",
+  "blocks": [
+    {
+      "id": "A",
+      "name": "人物系统",
+      "description": "管理人物和行为。"
+    },
+    {
+      "id": "AB",
+      "name": "行为系统",
+      "description": "描述环境对行为的影响。"
+    },
+    {
+      "id": "B",
+      "name": "环境系统",
+      "description": "提供环境信息。"
+    },
+    {
+      "id": "BA",
+      "name": "天气",
+      "description": "提供当前天气数据。"
+    }
+  ],
+  "cells": [
+    {
+      "id": "A001",
+      "name": "人物定义",
+      "file": "src/person/person.ts",
+      "requirements": "记录人物的基础速度。",
+      "instructions": "使用米每秒。",
+      "dependencies": []
+    },
+    {
+      "id": "AB002",
+      "name": "户外移动",
+      "file": "src/person/move.ts",
+      "requirements": "下雨时降低人物的户外移动速度。",
+      "instructions": "从天气模块获取降雨强度，保留人物的基础速度。",
+      "dependencies": [
+        "A001",
+        "BA001"
+      ]
+    },
+    {
+      "id": "BA001",
+      "name": "降雨",
+      "file": "src/weather/rain.ts",
+      "requirements": "提供当前降雨强度。",
+      "instructions": "无雨时返回零。",
+      "dependencies": []
+    }
+  ],
+  "layout": {
+    "A001": {
+      "x": 80,
+      "y": 80
+    },
+    "AB002": {
+      "x": 80,
+      "y": 260
+    },
+    "BA001": {
+      "x": 460,
+      "y": 260
+    }
+  }
+}
