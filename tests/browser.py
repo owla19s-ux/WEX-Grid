@@ -35,6 +35,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         t.set_default_timeout(5000)
         t.on('dialog',lambda d:d.accept('New project') if d.type=='prompt' else d.accept())
         t.goto(url)
+        t.click('[data-key=demo] .openProject')
         t.wait_for_selector('.card')
         # Pause one poll while the user switches projects.
         t.evaluate("""()=>{const orig=window.fetch;window.fetch=async(...args)=>{
@@ -68,12 +69,80 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         assert len(exported)==1 and json.loads(exported[0].read_text())['readiness']['ready']
         t.click('#sceneBox button:text("关闭")')
         t.click('#new')
+        t.fill('#titleInput','New project')
+        t.click('#makeSubmit')
         t.click('#save')
         t.wait_for_function("!dirty&&key&&key===document.querySelector('#projects').value")
         assert t.inner_text('#projects option:checked')=='New project'
         t.click('#folderButton')
         t.wait_for_function("document.getElementById('projectDir').value.length>0")
         assert pathlib.Path(t.input_value('#projectDir'))==projects
+        t.click('#folderBox button:text("关闭")')
+        t.click('#emptyAction')
+        t.fill('#titleInput','身份服务')
+        t.click('#makeSubmit')
+        t.click('.board [data-op=add]')
+        t.fill('#batchInput','登录\n注册\n密码验证\n用户资料')
+        t.click('#makeSubmit')
+        first = t.locator('.card[data-id=A001]')
+        second = t.locator('.card[data-id=A002]')
+        first.locator('.port').drag_to(second,steps=6)
+        t.fill('#A002-target','register()')
+        assert t.evaluate('p.cells[0].links.A002.target')=='register()'
+        t.click('#undo')
+        t.click('#undo')
+        assert t.evaluate('depList(p.cells[0]).length')==0
+        t.click('#redo')
+        t.click('#redo')
+        assert t.evaluate('p.cells[0].links.A002.target')=='register()'
+        line = t.locator('.edge').bounding_box()
+        t.mouse.click(line['x']+line['width']/2,line['y']+line['height']/2)
+        t.wait_for_selector('#A002-target')
+        first.click()
+        second.click(modifiers=['Shift'])
+        assert t.evaluate('selection.size')==2
+        old=t.evaluate('[p.layout.A001.x,p.layout.A002.x]')
+        def move(el):
+            box=el.bounding_box()
+            t.mouse.move(box['x']+45,box['y']+16)
+            t.mouse.down()
+            t.mouse.move(box['x']+63,box['y']+36,steps=5)
+            t.mouse.up()
+        move(second)
+        new=t.evaluate('[p.layout.A001.x,p.layout.A002.x]')
+        assert new[0]>old[0] and new[1]-old[1]==new[0]-old[0]
+        move(t.locator('.boardHead'))
+        assert t.evaluate('p.layout.A001.x')>new[0]
+        t.click('[data-op=fold]')
+        assert t.locator('.card').count()==0
+        t.click('[data-op=fold]')
+        assert t.locator('.card').count()==4
+        t.click('[data-op=add]')
+        t.fill('#batchInput','\n'.join('文件'+str(i) for i in range(36)))
+        t.click('#makeSubmit')
+        t.select_option('#layoutMode','grid')
+        t.click('#tree [data-id=A038]')
+        assert t.evaluate('z')>=.8
+        t.click('#plus')
+        z=t.evaluate('z')
+        t.click('#tree [data-id=A012]')
+        assert t.evaluate('z')==z
+        t.select_option('#viewMode','overview')
+        assert t.locator('.card').count()==0
+        t.select_option('#viewMode','all')
+        assert t.locator('.card').count()==40
+        t.click('header button:text("约束")')
+        t.click('#newRule')
+        t.fill('#rulesList textarea','使用本地数据')
+        t.click('#applyRules')
+        t.click('#save')
+        t.wait_for_function('!dirty')
+        t.click('#homeBtn')
+        t.fill('#searchHome','New project')
+        t.click('.openProject')
+        t.wait_for_selector('.card')
+        assert t.evaluate('p.constraints[0].content')=='使用本地数据'
+        assert t.evaluate('p.cells[0].links.A002.target')=='register()'
         browser.close()
     finally:
         server.terminate()

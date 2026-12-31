@@ -357,9 +357,646 @@
     #legend {
       color: #526679;
     }
+    [hidden] {
+      display: none !important;
+    }
+    button:focus-visible {
+      outline: 2px solid #028c78;
+    }
+    button {
+      transition:
+        box-shadow 0.15s,
+        background 0.15s;
+    }
+    #home {
+      position: fixed;
+      z-index: 20;
+      inset: 0;
+      overflow: auto;
+      background: #f5f8fa;
+      color: #172c3b;
+    }
+    .wrap {
+      width: min(1130px, 92%);
+      margin: auto;
+    }
+    #home nav {
+      background: white;
+      border-bottom: 1px solid var(--line);
+    }
+    #home nav .wrap {
+      height: 72px;
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+    #home nav span {
+      color: var(--accent);
+      font-weight: 600;
+      border-bottom: 3px solid;
+      padding: 24px 0 21px;
+    }
+    #homeMode {
+      margin-left: auto;
+    }
+    h1 {
+      margin: 42px 0 22px;
+      font-size: 28px;
+    }
+    #home h2 {
+      font-size: 20px;
+      margin: 0 auto 0 0;
+    }
+    .starts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      margin-bottom: 38px;
+    }
+    .starts button {
+      overflow: hidden;
+      position: relative;
+      padding: 30px;
+      border-radius: 18px;
+      text-align: left;
+      color: #103e37;
+      border-color: #bde6dc;
+      background:
+        radial-gradient(#a2d5c56b 1px, transparent 1px) right top/18px 18px,
+        #dff7ef;
+    }
+    #startData {
+      background:
+        radial-gradient(#c6b2f357 1px, transparent 1px) right top/18px 18px,
+        #f0edff;
+      color: #34265a;
+      border-color: #ded7f8;
+    }
+    .starts strong,
+    .starts span {
+      display: block;
+      position: relative;
+      z-index: 1;
+    }
+    .starts strong {
+      font-size: 23px;
+    }
+    .starts span {
+      opacity: 0.85;
+      margin: 9px 0 22px;
+    }
+    .starts em {
+      display: inline-block;
+      background: #007e70;
+      color: white;
+      font-style: normal;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-weight: bold;
+    }
+    #startData em {
+      background: #7453ca;
+    }
+    .starts svg {
+      position: absolute;
+      width: 37%;
+      right: 4%;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    #library {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 18px;
+      padding-bottom: 24px;
+    }
+    #library.list {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .project {
+      position: relative;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: white;
+      overflow: hidden;
+    }
+    .project:hover,
+    .starts button:hover {
+      box-shadow: 0 7px 22px #18374a12;
+    }
+    .project .preview {
+      display: block;
+      background:
+        radial-gradient(#d1dce5 1px, transparent 1px) 0 0/14px 14px,
+        #f8fbfc;
+      height: 135px;
+    }
+    .preview svg {
+      position: static;
+      width: 100%;
+      height: 100%;
+    }
+    .openProject {
+      padding: 0;
+      border: 0;
+      width: 100%;
+      text-align: left;
+      display: block;
+    }
+    .openProject strong,
+    .openProject small {
+      display: block;
+      padding: 0 19px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .openProject strong {
+      font-size: 17px;
+      padding-top: 17px;
+    }
+    .openProject small {
+      padding-block: 8px 16px;
+    }
+    .project .options {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      padding: 3px 10px;
+    }
+    .list .project .preview {
+      display: none;
+    }
+    .list .options {
+      top: 20px;
+    }
+    #total {
+      padding: 4px 8px;
+      border-radius: 9px;
+      background: #e7eef2;
+    }
+    #homeText,
+    #makeError {
+      color: #985021;
+    }
+    #createBox {
+      max-width: 480px;
+    }
+    #createBox input,
+    #createBox textarea {
+      width: 100%;
+    }
+    #bigText {
+      height: 55vh;
+      line-height: 1.75;
+    }
+    #actions {
+      width: 280px;
+    }
+    #choices button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: none;
+    }
+    header,
+    #bar {
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    #bar {
+      flex-wrap: nowrap;
+    }
+    #msg {
+      min-width: 60px;
+      white-space: normal;
+    }
+    #treeSearch {
+      margin-bottom: 12px;
+    }
+    #tree .branch {
+      font-weight: bold;
+    }
+    #tree .foldTree {
+      float: right;
+      color: #789;
+    }
+    #tools {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--line);
+      overflow: auto;
+      background: white;
+    }
+    #tools button,
+    #tools select {
+      padding: 6px 9px;
+      font-size: 13px;
+    }
+    #tools .spacer {
+      flex: 1;
+    }
+    #canvas {
+      isolation: isolate;
+    }
+    #hint {
+      top: 12px;
+      pointer-events: none;
+    }
+    #world {
+      top: 0;
+      left: 0;
+      will-change: transform;
+    }
+    .board {
+      position: absolute;
+      border: 1.5px solid var(--stroke);
+      border-radius: 17px;
+      background: var(--tint);
+      pointer-events: none;
+    }
+    .board.chosen {
+      outline: 2px solid var(--stroke);
+    }
+    .boardHead {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: move;
+      height: 45px;
+      padding: 6px 12px;
+      user-select: none;
+      pointer-events: auto;
+      color: var(--ink);
+    }
+    .boardHead button {
+      background: #ffffffae;
+      color: inherit;
+      border: 0;
+      padding: 4px 7px;
+    }
+    .boardHead strong,
+    .boardHead small {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .boardHead strong {
+      flex-shrink: 0;
+      max-width: 52%;
+    }
+    .boardHead small {
+      flex: 1;
+    }
+    .corner {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 20px;
+      height: 20px;
+      cursor: nwse-resize;
+      pointer-events: auto;
+      color: var(--ink);
+    }
+    .card {
+      overflow: visible;
+      white-space: nowrap;
+      cursor: move;
+    }
+    .card span {
+      max-width: 85px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .port {
+      position: absolute;
+      right: -8px;
+      top: 46px;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 3px solid white;
+      background: #008a76;
+      box-shadow: 0 0 0 1px #92cdbf;
+      cursor: crosshair;
+    }
+    .port:hover {
+      transform: scale(1.35);
+    }
+    .edge {
+      pointer-events: stroke;
+      cursor: pointer;
+    }
+    .card.target {
+      outline: 3px solid #7256d7;
+    }
+    #marquee {
+      position: absolute;
+      pointer-events: none;
+      background: #19a99023;
+      border: 1px solid var(--accent);
+    }
+    #emptyCanvas {
+      position: absolute;
+      left: 50%;
+      top: 46%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      width: max-content;
+      max-width: 95%;
+    }
+    #handle {
+      cursor: col-resize;
+      background: #e7edf1;
+      touch-action: none;
+    }
+    #handle:hover {
+      background: var(--accent);
+    }
+    #detail textarea {
+      min-height: 75px;
+    }
+    #detail label .expand {
+      float: right;
+      padding: 0 3px;
+      margin: 0;
+      color: var(--accent);
+      border: 0;
+    }
+    #rulesList article {
+      padding: 8px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    #rulesList input {
+      max-width: 48%;
+    }
+    #rulesList textarea {
+      height: 70px;
+      font: inherit;
+    }
+    @media (min-width: 741px) {
+      body {
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      main {
+        flex: 1;
+        min-height: 0;
+        height: auto !important;
+        grid-template-columns: var(--left, 214px) minmax(0, 1fr) 5px var(
+            --right,
+            318px
+          );
+      }
+      main > aside {
+        min-width: 0;
+      }
+      main.leftOff {
+        --left: 0px;
+      }
+      main.rightOff {
+        --right: 0px !important;
+      }
+      main.leftOff > aside:first-child,
+      main.rightOff > #detail {
+        visibility: hidden;
+        padding: 0;
+      }
+      header,
+      #bar,
+      #tools {
+        flex-shrink: 0;
+        flex-wrap: nowrap;
+      }
+      header {
+        gap: 6px;
+      }
+      header button {
+        padding-inline: 8px;
+      }
+    }
+    @media (max-width: 740px) {
+      .starts {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      .starts button {
+        padding: 19px;
+      }
+      .starts svg {
+        opacity: 0.65;
+        width: 28%;
+      }
+      #home nav span,
+      #homeMode,
+      #toggleList {
+        display: none;
+      }
+      #home nav .wrap {
+        justify-content: space-between;
+      }
+      #home h2 {
+        font-size: 16px;
+      }
+      #searchHome {
+        width: 46%;
+      }
+      h1 {
+        margin-top: 22px;
+      }
+      #handle {
+        display: none;
+      }
+      main.leftOff > aside:first-child,
+      main.rightOff > #detail {
+        display: none;
+      }
+      #bar {
+        overflow-x: auto;
+      }
+      #canvas {
+        height: 56vh;
+      }
+    }
+    .importOnly > hr,
+    .importOnly > hr ~ *,
+    .importOnly > button[onclick="ingest(false)"] {
+      display: none;
+    }
+    #tools label {
+      white-space: nowrap;
+      margin: 0;
+    }
+    #bar #browseFields {
+      flex-shrink: 0;
+    }
+    #home nav b {
+      white-space: nowrap;
+    }
+    #home nav i {
+      margin-right: 4px;
+    }
+    #home .options {
+      font-size: 12px;
+    }
+    #bar #scenario {
+      min-width: 105px;
+    }
+    #home[hidden] {
+      display: none;
+    }
+    @media (max-width: 1150px) {
+      header {
+        max-height: 100px;
+      }
+      #bar > small:not(#draftNotice) {
+        display: none;
+      }
+    }
+    #quickTip {
+      font-size: 12px;
+      color: #577181;
+      padding: 10px 8px;
+      line-height: 1.75;
+    }
+    @media (max-width: 740px) {
+      #quickTip {
+        display: none;
+      }
+      #home .wrap {
+        width: 92%;
+      }
+      #home .starts span {
+        max-width: 74%;
+        white-space: normal;
+      }
+      .starts svg {
+        right: 1%;
+      }
+      #canvas footer {
+        left: 8px;
+        bottom: 6px;
+      }
+      #tools {
+        min-height: 45px;
+      }
+    }
+    #detail button.expand {
+      float: right;
+    }
   </style>
+  <div id="home">
+    <nav>
+      <div class="wrap">
+        <b><i>⊞</i> WEX Grid</b><span>工程工作台</span
+        ><small id="homeMode"></small
+        ><button id="resume" hidden>继续编辑 →</button>
+      </div>
+    </nav>
+    <div class="wrap">
+      <h1>自由格子工作台</h1>
+      <div class="starts">
+        <button id="startBlank">
+          <strong>新建工程</strong><span>从空白画布开始组织板块和文件</span
+          ><em>＋ 新建工程</em>
+          <svg viewBox="0 0 200 155">
+            <g stroke="#118c7e" stroke-width="1.5" stroke-linejoin="round">
+              <path fill="#9adbd0" d="M20 102l80-37 80 37-80 38z" />
+              <path fill="#d1fff3" d="M20 84l80-37 80 37-80 38z" />
+              <path fill="#fff" d="M20 65l80-37 80 37-80 38z" />
+              <path fill="#29b69d" d="M62 41l38-18 38 18v23l-38 18-38-18z" />
+              <path fill="#95edce" d="M62 41l38-18 38 18-38 18z" />
+              <path fill="#108774" d="M100 59l38-18v23l-38 18z" />
+            </g>
+          </svg>
+        </button>
+        <button id="startData">
+          <strong>从数据创建</strong><span>粘贴 JSON 或读取一个或多个文件</span
+          ><em>↥ 导入数据</em>
+          <svg
+            viewBox="0 0 200 155"
+            stroke="#8567d4"
+            stroke-width="1.6"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M30 77l73-35 66 35-70 35z"
+              fill="none"
+              stroke-dasharray="5 4"
+            />
+            <g id="unit">
+              <path fill="#ac94f2" d="M73 26l27-13 27 13v30l-27 13-27-13z" />
+              <path fill="#e1d3ff" d="M73 26l27-13 27 13-27 13z" />
+              <path fill="#8664da" d="M100 39l27-13v30l-27 13z" />
+            </g>
+            <use href="#unit" transform="translate(-30,57) scale(.65)" />
+            <use href="#unit" transform="translate(100,57) scale(.65)" />
+            <use href="#unit" transform="translate(20,90) scale(.8)" />
+          </svg>
+        </button>
+      </div>
+      <section>
+        <h2>我的工程 <small id="total"></small></h2>
+        <input
+          type="search"
+          id="searchHome"
+          placeholder="搜索工程名称"
+        /><button id="toggleList">☷ 列表</button>
+      </section>
+      <div id="library"></div>
+      <p id="homeText"></p>
+    </div>
+  </div>
+  <dialog id="createBox">
+    <form id="make">
+      <section>
+        <b id="makeTitle"></b
+        ><button type="button" onclick="$('createBox').close()">关闭</button>
+      </section>
+      <label id="makeLabel" for="titleInput">名称</label
+      ><input
+        id="titleInput"
+        required
+        autocomplete="off"
+        placeholder="输入名称"
+      />
+      <textarea
+        hidden
+        id="batchInput"
+        placeholder="用户登录&#10;身份验证&#10;会话管理"
+      ></textarea>
+      <div id="moreInfo">
+        <label for="makeInfo">说明（可选）</label
+        ><textarea id="makeInfo" placeholder="写下设计目的或职责"></textarea>
+      </div>
+      <p id="makeError"></p>
+      <button class="primary" id="makeSubmit">创建</button>
+    </form>
+  </dialog>
+  <dialog id="bigEditor">
+    <section>
+      <b id="bigTitle"></b
+      ><button onclick="$('bigEditor').close()">取消</button>
+    </section>
+    <textarea id="bigText"></textarea
+    ><button class="primary" id="bigSave">应用</button>
+  </dialog>
+  <dialog id="actions">
+    <section>
+      <b>画布操作</b><button onclick="$('actions').close()">关闭</button>
+    </section>
+    <div id="choices"></div>
+  </dialog>
   <header>
-    <b><i>⊞</i>WEX Grid</b>　<select id="projects"></select
+    <button id="homeBtn" title="工程首页">▦ 工程首页</button>　<select
+      id="projects"
+    ></select
     ><button id="new">＋ 工程</button><span id="msg"></span
     ><button id="openExchange">JSON 交换</button
     ><button onclick="editRules()">约束</button
@@ -432,7 +1069,11 @@
       <b>工程约束</b><button onclick="$('rulesDialog').close()">关闭</button>
     </section>
     <small>targets 填板块或文件编码，* 代表整个工程。</small>
-    <pre>[{"id":"R01","targets":["*"],"content":"使用 UTF-8"}]</pre>
+    <label><input type="checkbox" id="rulesRaw" /> 编辑 JSON</label>
+    <div id="ruleForm">
+      <div id="rulesList"></div>
+      <button id="newRule">＋ 添加约束</button>
+    </div>
     <textarea id="rulesText"></textarea
     ><button id="applyRules" class="primary">应用到草稿</button>
   </dialog>
@@ -510,21 +1151,67 @@
     <p>保留相关约束和未决事项。用于阅读和交接，完整备份请用「JSON 交换」。</p>
     <button id="sceneDownload" class="primary">下载场景 JSON</button>
   </dialog>
+  <div id="tools">
+    <button id="leftToggle" title="折叠工程结构">☰ 结构</button>
+    <select id="viewMode" aria-label="视图">
+      <option value="all">全部展开</option>
+      <option value="overview">工程总览</option>
+      <option value="block">当前板块</option>
+      <option value="local">局部关联</option>
+    </select>
+    <select id="lines" aria-label="连线">
+      <option value="all">全部连线</option>
+      <option value="focus">选中连线</option>
+      <option value="none">隐藏连线</option>
+    </select>
+    <button id="multi" title="按住 Shift 或启用此按钮后框选">⬚ 多选</button>
+    <select id="layoutMode" aria-label="排列">
+      <option value="">排列与对齐</option>
+      <optgroup label="重排整个工程">
+        <option value="grid">方阵排列</option>
+        <option value="row">横向排列</option>
+        <option value="column">纵向排列</option>
+        <option value="dependency">依赖层级</option>
+      </optgroup>
+      <optgroup label="选中的文件">
+        <option value="left">左对齐</option>
+        <option value="top">顶对齐</option>
+        <option value="spreadX">水平分布</option>
+        <option value="spreadY">垂直分布</option>
+      </optgroup>
+    </select>
+    <label><input id="snap" type="checkbox" />吸附</label>
+    <button id="undo" title="Ctrl+Z">↶ 撤销</button
+    ><button id="redo" title="Ctrl+Y">↷ 重做</button>
+    <div class="spacer"></div>
+    <button id="rightToggle">属性 ◫</button>
+  </div>
   <main>
     <aside>
       <section>
         <strong>工程结构</strong><button id="add">＋ 板块</button>
       </section>
+      <input type="search" placeholder="搜索编码或名称" id="treeSearch" />
       <div id="tree"></div>
+      <div id="quickTip">
+        拖动格子右侧圆点建立依赖，点击连线编辑契约。按住 Shift
+        框选，右键查看更多操作。
+      </div>
     </aside>
     <div id="canvas">
       <div id="world"></div>
       <small id="hint"></small>
+      <div id="marquee" hidden></div>
+      <div id="emptyCanvas" hidden>
+        <p id="emptyMessage"></p>
+        <button class="primary" id="emptyAction"></button>
+      </div>
       <footer>
         <button id="minus">−</button><small id="scale"></small
         ><button id="plus">＋</button><button id="fit">适应画布</button>
       </footer>
     </div>
+    <div id="handle" title="拖动调整属性区宽度"></div>
     <aside id="detail"></aside>
   </main>
   <script type="application/json" id="catalog">
@@ -709,6 +1396,7 @@
       $("msg").className = w ? "warn" : "";
     }
     function change() {
+      remember();
       dirty = true;
       message(
         conflict ? "有外部修改，请先保留草稿再重新读取" : "有未保存修改",
@@ -725,37 +1413,512 @@
       if (!r.ok) throw Error(a.error);
       return a;
     }
+    const palette = [
+      ["#e5f1ff", "#6997ce", "#295481"],
+      ["#daf4eb", "#57ae96", "#136551"],
+      ["#ece7ff", "#9c85da", "#573a96"],
+      ["#ffedd8", "#d79f5d", "#935b1e"],
+      ["#ffe6eb", "#d38297", "#99374b"],
+    ];
+    let selection = new Set(),
+      edge = null,
+      scope = "",
+      visible = [],
+      frames = {},
+      before = [],
+      after = [],
+      lastState,
+      focusText,
+      activeMode = "all";
+    function historyButtons() {
+      $("undo").disabled = !before.length;
+      $("redo").disabled = !after.length;
+    }
+    function state() {
+      return { data: structuredClone(p), id: sel };
+    }
+    function baseline() {
+      before = [];
+      after = [];
+      lastState = state();
+      focusText = null;
+      historyButtons();
+    }
+    function remember() {
+      if (!lastState) return;
+      const input = document.activeElement;
+      const typing =
+        panel.contains(input) && ["TEXTAREA", "INPUT"].includes(input.tagName);
+      if (!typing || focusText !== input) {
+        before.push(lastState);
+        if (
+          before.length >
+          Math.max(3, Math.min(35, Math.floor(24000 / (1 + p.cells.length))))
+        )
+          before.shift();
+      }
+      focusText = typing ? input : null;
+      after = [];
+      lastState = state();
+      historyButtons();
+    }
+    function restore(from, to) {
+      if (!from.length || drag || busy || !checkDraft()) return;
+      to.push(state());
+      const prev = from.pop(),
+        rev = p.revision;
+      p = prev.data;
+      if (rev) p.revision = rev;
+      sel = find(prev.id) ? prev.id : "";
+      selection = new Set(sel ? [sel] : []);
+      edge = null;
+      scope = "";
+      $("viewMode").value = activeMode = "all";
+      dirty = true;
+      lastState = state();
+      focusText = null;
+      historyButtons();
+      draw();
+      message("有未保存修改", true);
+    }
+    $("undo").onclick = () => restore(before, after);
+    $("redo").onclick = () => restore(after, before);
+    function resetUI() {
+      selection.clear();
+      edge = null;
+      scope = "";
+      $("viewMode").value = activeMode = "all";
+      $("treeSearch").value = "";
+      $("multi").classList.remove("active");
+      $("lines").value = "all";
+      $("projects").title = p.name;
+      baseline();
+    }
+    function bounds(rects) {
+      if (!rects.length) return { x: 0, y: 0, w: 0, h: 0 };
+      let l = Infinity,
+        t = Infinity,
+        r = -Infinity,
+        b = -Infinity;
+      for (const a of rects) {
+        l = Math.min(l, a.x);
+        t = Math.min(t, a.y);
+        r = Math.max(r, a.x + a.w);
+        b = Math.max(b, a.y + a.h);
+      }
+      return { x: l, y: t, w: r - l, h: b - t };
+    }
+    function cellBox(a) {
+      return { x: a.x, y: a.y, w: 206, h: 109 };
+    }
+    function childrenMap() {
+      const kids = new Map();
+      for (const a of [...p.cells, ...p.blocks]) {
+        const k = parent(a.id);
+        if (!kids.has(k)) kids.set(k, []);
+        kids.get(k).push(a);
+      }
+      return kids;
+    }
+    function pack(style = "grid") {
+      const kids = childrenMap(),
+        layout = p.layout;
+      function subtree(id) {
+        if (id && !isBlock(id)) return { w: 206, h: 109, items: [[id, 0, 0]] };
+        const items = id ? [[id, 0, 0]] : [],
+          children = kids.get(id) || [];
+        const cols =
+          style === "row"
+            ? Math.max(1, children.length)
+            : style === "column"
+              ? 1
+              : Math.ceil(Math.sqrt(children.length));
+        const rows = [];
+        if (style === "dependency") {
+          const levels = new Map(),
+            visiting = new Set(),
+            byId = new Map(children.map((a) => [a.id, a]));
+          function depth(a) {
+            if (levels.has(a.id)) return levels.get(a.id);
+            if (visiting.has(a.id)) return 0;
+            visiting.add(a.id);
+            let n = 0;
+            for (const d of depList(a))
+              if (byId.has(d)) n = Math.max(n, 1 + depth(byId.get(d)));
+            visiting.delete(a.id);
+            levels.set(a.id, n);
+            return n;
+          }
+          for (const child of children) (rows[depth(child)] ??= []).push(child);
+        } else
+          children.forEach((a, i) =>
+            (rows[Math.floor(i / cols)] ??= []).push(a),
+          );
+        let dy = id ? 66 : 0,
+          width = id ? 272 : 0;
+        for (const row of rows.filter(Boolean)) {
+          let dx = id ? 28 : 0,
+            h = 0;
+          for (const a of row) {
+            const node = subtree(a.id);
+            for (const [code, X, Y] of node.items)
+              items.push([code, X + dx, Y + dy]);
+            width = Math.max(width, dx + node.w + (id ? 28 : 0));
+            dx += node.w + 64;
+            h = Math.max(h, node.h);
+          }
+          dy += h + 64;
+        }
+        return { items, w: width, h: Math.max(132, dy - 36) };
+      }
+      for (const [id, X, Y] of subtree("").items) {
+        layout[id] = { ...layout[id], x: X, y: Y };
+        if (isBlock(id)) {
+          delete layout[id].w;
+          delete layout[id].h;
+        }
+      }
+    }
     function arrange() {
+      if (!Object.keys(p.layout).length) {
+        pack();
+        return;
+      }
       const taken = new Set();
-      function mark({ x, y }) {
+      function mark(a) {
         for (
-          let i = Math.floor((x - 45) / 300);
-          i <= Math.ceil((x - 45) / 300);
+          let i = Math.floor((a.x - 235) / 270);
+          i <= Math.ceil((a.x + 235) / 270);
           i++
         )
           for (
-            let j = Math.floor((y - 65) / 170);
-            j <= Math.ceil((y - 65) / 170);
+            let j = Math.floor((a.y - 135) / 170);
+            j <= Math.ceil((a.y + 135) / 170);
             j++
           )
-            if (
-              Math.abs(45 + i * 300 - x) < 230 &&
-              Math.abs(65 + j * 170 - y) < 135
-            )
-              taken.add(i + 2 * j);
+            if (Math.abs(i * 270 - a.x) < 230 && Math.abs(j * 170 - a.y) < 130)
+              taken.add(i + "," + j);
       }
-      Object.values(p.layout).forEach(mark);
+      for (const a of p.cells) if (p.layout[a.id]) mark(p.layout[a.id]);
       let i = 0;
+      const cols = Math.max(2, Math.ceil(Math.sqrt(p.cells.length)));
       for (const a of p.cells)
         if (!p.layout[a.id]) {
-          while (taken.has(i)) i++;
+          while (taken.has((i % cols) + "," + Math.floor(i / cols))) i++;
           p.layout[a.id] = {
-            x: 45 + (i % 2) * 300,
-            y: 65 + Math.floor(i / 2) * 170,
+            x: (i % cols) * 270,
+            y: Math.floor(i / cols) * 170,
           };
           i++;
         }
     }
+    function shapes() {
+      const rects = {},
+        kids = childrenMap();
+      for (const a of p.cells) rects[a.id] = cellBox(p.layout[a.id]);
+      let right = bounds(Object.values(rects));
+      let next = right.x + right.w + 78;
+      for (const a of [...p.blocks].sort((a, b) => b.id.length - a.id.length)) {
+        const sub = (kids.get(a.id) || []).map((t) => rects[t.id]);
+        const r = bounds(sub),
+          l = p.layout[a.id];
+        let x0 = l?.x ?? (sub.length ? r.x - 28 : next),
+          y0 = l?.y ?? (sub.length ? r.y - 65 : 0);
+        if (!l && !sub.length) next += 340;
+        if (sub.length) {
+          x0 = Math.min(x0, r.x - 28);
+          y0 = Math.min(y0, r.y - 65);
+        }
+        const w = Math.max(
+            270,
+            Number(l?.w) || 0,
+            sub.length ? r.x + r.w - x0 + 28 : 0,
+          ),
+          h = Math.max(
+            130,
+            Number(l?.h) || 0,
+            sub.length ? r.y + r.h - y0 + 28 : 0,
+          );
+        rects[a.id] = { x: x0, y: y0, w, h };
+      }
+      return rects;
+    }
+    function blockLayout(id) {
+      if (!p.layout[id]) {
+        const r = shapes()[id];
+        p.layout[id] = { x: r.x, y: r.y };
+      }
+      return p.layout[id];
+    }
+    function navigate(id) {
+      if (!checkDraft()) return;
+      if (activeMode === "block") {
+        scope = isBlock(id) ? id : parent(id);
+      }
+      if (activeMode === "local") scope = id;
+      if (!id || (activeMode === "overview" && id.length > 1))
+        $("viewMode").value = activeMode = "all";
+      let expanded = false;
+      for (let k = parent(id); k; k = parent(k))
+        if (p.layout[k]?.fold) {
+          p.layout[k].fold = false;
+          expanded = true;
+        }
+      if (expanded) change();
+      choose(id);
+      center(id);
+    }
+    function center(id) {
+      const r = frames[id];
+      if (!r) return;
+      z = Math.max(0.8, z);
+      x = canvas.clientWidth / 2 - (r.x + r.w / 2) * z;
+      y = canvas.clientHeight / 2 - (r.y + r.h / 2) * z;
+      view();
+    }
+    function toggleFold(id) {
+      if (activeMode === "overview") {
+        $("viewMode").value = activeMode = "block";
+        scope = id;
+        blockLayout(id).fold = false;
+      } else {
+        const s = blockLayout(id);
+        s.fold = !s.fold;
+      }
+      change();
+      choose(id);
+      center(id);
+    }
+    function graph() {
+      const rects = shapes(),
+        map = new Map(all().map((a) => [a.id, a]));
+      const overviewColumns = Math.ceil(
+        Math.sqrt(p.blocks.filter((b) => !parent(b.id)).length),
+      );
+      const hidden = new Set(),
+        wanted = new Set(),
+        overview = activeMode === "overview";
+      if (activeMode === "local" && map.has(scope)) {
+        wanted.add(scope);
+        for (const a of p.cells) {
+          if (a.id === scope || (isBlock(scope) && a.id.startsWith(scope))) {
+            wanted.add(a.id);
+            depList(a).forEach((d) => wanted.add(d));
+          }
+          if (depList(a).includes(scope)) wanted.add(a.id);
+        }
+      }
+      const nodes = [],
+        boards = [],
+        connections = [],
+        pairs = new Set();
+      frames = {};
+      for (const a of [...p.blocks].sort((a, b) => a.id.length - b.id.length)) {
+        const id = a.id,
+          l = p.layout[id],
+          fold = overview || (l?.fold && activeMode !== "local");
+        if (hidden.has(parent(id))) {
+          hidden.add(id);
+          continue;
+        }
+        if (
+          fold &&
+          !(activeMode === "block" && scope.startsWith(id) && scope !== id)
+        )
+          hidden.add(id);
+        if (
+          (activeMode === "block" && scope && !id.startsWith(scope)) ||
+          (activeMode === "local" && scope)
+        )
+          continue;
+        const r = (frames[id] = { ...rects[id] });
+        if (overview) {
+          const n = boards.length,
+            cols = overviewColumns;
+          r.x = (n % cols) * 350;
+          r.y = Math.floor(n / cols) * 128;
+        }
+        if (fold) {
+          r.w = 270;
+          r.h = 48;
+        }
+        const [bg, stroke, ink] =
+          palette[
+            Number.isInteger(l?.tint) && palette[l.tint]
+              ? l.tint
+              : id.charCodeAt(0) % palette.length
+          ];
+        boards.push(
+          '<div class="board ' +
+            (selection.has(id) ? "chosen" : "") +
+            '" data-id="' +
+            id +
+            '" style="left:' +
+            r.x +
+            "px;top:" +
+            r.y +
+            "px;width:" +
+            r.w +
+            "px;height:" +
+            r.h +
+            "px;--tint:" +
+            bg +
+            "ab;--stroke:" +
+            stroke +
+            ";--ink:" +
+            ink +
+            '"><div class="boardHead" title="' +
+            esc(a.description) +
+            '"><button data-op="fold">' +
+            (fold ? "▸" : "▾") +
+            "</button><strong>" +
+            id +
+            "　" +
+            esc(a.name) +
+            "</strong><small>" +
+            esc(a.description || "") +
+            '</small><button title="添加一个或多个文件" data-op="add">＋</button></div>' +
+            (fold ? "" : '<div class="corner">◢</div>') +
+            "</div>",
+        );
+      }
+      for (const a of p.cells) {
+        const id = a.id;
+        if (
+          hidden.has(parent(id)) ||
+          (scope && activeMode === "block" && !id.startsWith(scope)) ||
+          (scope && activeMode === "local" && !wanted.has(id))
+        )
+          continue;
+        const r = (frames[id] = rects[id]);
+        nodes.push(
+          '<button class="card ' +
+            (selection.has(id) ? "active" : "") +
+            '" data-id="' +
+            id +
+            '" style="left:' +
+            r.x +
+            "px;top:" +
+            r.y +
+            'px"><span>' +
+            esc(map.get(parent(id))?.name) +
+            "</span><code>" +
+            id +
+            "</code><strong>" +
+            esc(a.name) +
+            "</strong><small>" +
+            esc(a.file || "待填写文件路径") +
+            '</small><i class="port" title="拖到另一个文件，添加依赖"></i></button>',
+        );
+      }
+      function endpoint(id) {
+        while (id && !frames[id]) id = parent(id);
+        return id;
+      }
+      if ($("lines").value !== "none")
+        for (const a of p.cells)
+          for (const d of depList(a)) {
+            const u = endpoint(a.id),
+              v = endpoint(d);
+            if (!u || !v || u === v || pairs.has(u + "-" + v)) continue;
+            const hot = selection.has(u) || selection.has(v);
+            if ($("lines").value === "focus" && !hot) continue;
+            pairs.add(u + "-" + v);
+            const from = frames[u],
+              to = frames[v],
+              dx = to.x + to.w / 2 - from.x - from.w / 2,
+              dy = to.y + to.h / 2 - from.y - from.h / 2;
+            const side = Math.abs(dx) > Math.abs(dy),
+              sx = side ? Math.sign(dx) : 0,
+              sy = side ? 0 : Math.sign(dy);
+            const X = from.x + (from.w * (1 + sx)) / 2 + sx * 6,
+              Y = from.y + (from.h * (1 + sy)) / 2 + sy * 5;
+            const U = to.x + (to.w * (1 - sx)) / 2 - sx * 9,
+              V = to.y + (to.h * (1 - sy)) / 2 - sy * 7;
+            const curve =
+              "M" +
+              X +
+              " " +
+              Y +
+              " C" +
+              (side ? (X + U) / 2 : X) +
+              " " +
+              (side ? Y : (Y + V) / 2) +
+              " " +
+              (side ? (X + U) / 2 : U) +
+              " " +
+              (side ? V : (Y + V) / 2) +
+              " " +
+              U +
+              " " +
+              V;
+            const precise = u === a.id && v === d;
+            connections.push(
+              '<path d="' +
+                curve +
+                '" stroke="' +
+                (hot ? "#067f72" : "#829aa9") +
+                '" stroke-width="' +
+                (edge === u + "-" + v ? 4 : 2) +
+                '" marker-end="url(#tip)"/><path d="' +
+                curve +
+                '" class="edge" data-link="' +
+                u +
+                "-" +
+                v +
+                '" stroke="transparent" stroke-width="16"><title>' +
+                u +
+                " → " +
+                v +
+                (precise ? " · 编辑契约" : " · 查看板块") +
+                "</title></path>",
+            );
+          }
+      visible = Object.keys(frames);
+      world.innerHTML =
+        boards.join("") +
+        '<svg width="1" height="1" fill="none"><defs><marker id="tip" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#047e70"/></marker></defs>' +
+        connections.join("") +
+        '<path id="wire" stroke="#008c75" stroke-width="3" stroke-dasharray="6 4"/></svg>' +
+        nodes.join("");
+      $("hint").textContent =
+        selection.size > 1
+          ? "已选 " + selection.size + " 项"
+          : boards.length +
+            " 板块 · " +
+            nodes.length +
+            " 文件 · " +
+            connections.length +
+            " 连线";
+      $("emptyCanvas").hidden = !!visible.length;
+      $("emptyMessage").textContent = p.blocks.length
+        ? "此视图暂无文件"
+        : "先添加一个板块";
+      $("emptyAction").textContent = p.blocks.length
+        ? "显示全部"
+        : "＋ 新建板块";
+    }
+    function fit() {
+      const b = bounds(Object.values(frames));
+      if (!b.w) {
+        x = y = 0;
+        z = 1;
+        view();
+        return;
+      }
+      z = Math.max(
+        0.03,
+        Math.min(
+          1.15,
+          (canvas.clientWidth - 50) / b.w,
+          (canvas.clientHeight - 120) / b.h,
+        ),
+      );
+      x = (canvas.clientWidth - b.w * z) / 2 - b.x * z;
+      y = (canvas.clientHeight - b.h * z) / 2 - b.y * z - 12;
+      view();
+    }
+
     function parseData(text) {
       return JSON.parse(text, (k, v, ctx) => {
         if (
@@ -869,7 +2032,7 @@
         id = id || list[0]?.project;
         if (!id) {
           renderProjects(list, "");
-          if (!p) create();
+          if (!p) showHome();
           return;
         }
         const data = await api("get_project", { project: id, layout: true });
@@ -892,6 +2055,9 @@
         renderProjects(list, key);
         arrange();
         if (reset || !find(sel)) sel = p.cells[0]?.id || p.blocks[0]?.id || "";
+        if (reset) resetUI();
+        else baseline();
+        selection = new Set(sel ? [sel] : []);
         draw();
         if (reset) fit();
         message("● 已同步");
@@ -954,20 +2120,436 @@
         alert("输出失败：" + e.message);
       }
     }
+    const home = $("home"),
+      main = document.querySelector("main");
+    const homeOpen = () => !home.hidden;
+    let library = [],
+      generation = 0,
+      libraryObserver;
+    const guest = document.documentElement.dataset.readonly;
+    function recent(value) {
+      try {
+        if (value) localStorage.setItem("grid-recent", value);
+        return localStorage.getItem("grid-recent");
+      } catch {
+        return "";
+      }
+    }
+    function workspace() {
+      home.hidden = true;
+      main.inert = false;
+      if (key) recent(key);
+      libraryObserver?.disconnect();
+    }
+    function preview(q) {
+      const nodes = q.cells.slice(0, 12);
+      if (!nodes.length) return "";
+      const columns = Math.ceil(Math.sqrt(nodes.length * 1.3));
+      const points = new Map(
+        nodes.map((a, i) => [
+          a.id,
+          [
+            28 + (((i % columns) + 0.5) * 225) / columns,
+            17 +
+              ((Math.floor(i / columns) + 0.5) * 94) /
+                Math.ceil(nodes.length / columns),
+          ],
+        ]),
+      );
+      const edges = [],
+        boxes = [];
+      for (const a of nodes) {
+        const [x, y] = points.get(a.id);
+        for (const d of depList(a))
+          if (points.has(d))
+            edges.push(
+              '<path stroke="#98adbf" d="M' +
+                x +
+                " " +
+                y +
+                "L" +
+                points.get(d).join(" ") +
+                '"/>',
+            );
+        const c = palette[a.id.charCodeAt(0) % palette.length];
+        boxes.push(
+          '<rect x="' +
+            (x - 20) +
+            '" y="' +
+            (y - 10) +
+            '" width="40" height="20" rx="5" fill="' +
+            c[0] +
+            '" stroke="' +
+            c[1] +
+            '"/><path d="M' +
+            (x - 10) +
+            " " +
+            y +
+            'h20" stroke="' +
+            c[1] +
+            '" stroke-width="3"/>',
+        );
+      }
+      return (
+        '<svg viewBox="0 0 280 128">' +
+        edges.join("") +
+        boxes.join("") +
+        "</svg>"
+      );
+    }
+    const exampleProject = {
+      name: "人物模拟",
+      blocks: [
+        { id: "A", name: "人物系统", description: "管理人物和行为。" },
+        { id: "AB", name: "行为系统", description: "描述环境对行为的影响。" },
+        { id: "B", name: "环境系统", description: "提供环境信息。" },
+        { id: "BA", name: "天气", description: "提供当前天气数据。" },
+      ],
+      cells: [
+        {
+          id: "A001",
+          name: "人物定义",
+          file: "src/person/person.ts",
+          requirements: "记录人物的基础速度。",
+          instructions: "使用米每秒。",
+          dependencies: [],
+        },
+        {
+          id: "AB002",
+          name: "户外移动",
+          file: "src/person/move.ts",
+          requirements: "下雨时降低人物的户外移动速度。",
+          instructions: "从天气模块获取降雨强度，保留人物的基础速度。",
+          dependencies: ["A001", "BA001"],
+        },
+        {
+          id: "BA001",
+          name: "降雨",
+          file: "src/weather/rain.ts",
+          requirements: "提供当前降雨强度。",
+          instructions: "无雨时返回零。",
+          dependencies: [],
+        },
+      ],
+      layout: {
+        A001: { x: 80, y: 80 },
+        AB002: { x: 80, y: 260 },
+        BA001: { x: 460, y: 260 },
+      },
+    };
+    async function showHome() {
+      if (!checkDraft()) return;
+      home.hidden = false;
+      main.inert = true;
+      $("resume").hidden =
+        !p || (offline && !dirty && !p.cells.length && !p.blocks.length);
+      $("homeMode").textContent = offline
+        ? "离线文件模式"
+        : guest
+          ? "远程只读"
+          : localFiles
+            ? "本机工作台"
+            : "远程工作台";
+      $("homeText").textContent = offline
+        ? "离线版请从 JSON 文件打开工程，使用下载保存修改。"
+        : "正在读取工程…";
+      try {
+        library = offline
+          ? [{ project: "demo", name: "人物模拟 · 示例" }]
+          : await api("list_projects");
+        const last = recent();
+        library.sort(
+          (a, b) => Number(b.project === last) - Number(a.project === last),
+        );
+        $("searchHome").value = "";
+        showLibrary();
+      } catch (e) {
+        $("homeText").textContent = e.message;
+      }
+    }
+    function showLibrary() {
+      const gen = ++generation,
+        container = $("library");
+      container.replaceChildren();
+      const query = $("searchHome").value.trim().toLowerCase();
+      const matches = library.filter((a) =>
+        (a.name + " " + a.project).toLowerCase().includes(query),
+      );
+      $("total").textContent = matches.length;
+      if (!offline)
+        $("homeText").textContent = matches.length
+          ? ""
+          : query
+            ? "没有匹配的工程"
+            : "还没有工程，可新建或从数据创建。";
+      libraryObserver?.disconnect();
+      const observer = (libraryObserver = new IntersectionObserver(
+        (entries) => {
+          for (const item of entries)
+            if (item.isIntersecting) {
+              observer.unobserve(item.target);
+              const card = item.target;
+              (offline
+                ? Promise.resolve(exampleProject)
+                : api("get_project", { project: card.dataset.key })
+              )
+                .then((q) => {
+                  if (gen !== generation) return;
+                  card.querySelector(".preview").innerHTML = preview(q);
+                  const n = q.cells.length,
+                    ready = q.cells.filter((a) => readiness(a).ready).length;
+                  card.querySelector("small").textContent =
+                    q.blocks.length +
+                    " 板块 · " +
+                    n +
+                    " 文件 · " +
+                    q.cells.reduce((n, a) => n + depList(a).length, 0) +
+                    " 连线 · " +
+                    ready +
+                    "/" +
+                    n +
+                    " 就绪";
+                })
+                .catch(
+                  (e) => (card.querySelector("small").textContent = e.message),
+                );
+            }
+        },
+      ));
+      for (const a of matches) {
+        const card = document.createElement("article");
+        card.className = "project";
+        card.dataset.key = a.project;
+        card.innerHTML =
+          '<button class="openProject"><span class="preview"></span><strong></strong><small>读取中…</small></button><button class="options" title="工程操作">•••</button>';
+        card.querySelector("strong").textContent =
+          (a.project === recent() ? "最近 · " : "") + a.name;
+        card.querySelector("button").onclick = async () => {
+          if (offline) {
+            mergeFiles([structuredClone(exampleProject)], true);
+            return;
+          }
+          if (key === a.project && p && dirty) {
+            workspace();
+            return;
+          }
+          home.inert = true;
+          try {
+            await load(a.project, true);
+            if (key === a.project && p) {
+              workspace();
+              fit();
+            } else $("homeText").textContent = $("msg").textContent;
+          } finally {
+            home.inert = false;
+          }
+        };
+        card.querySelector(".options").hidden = !!(offline || guest);
+        card.querySelector(".options").onclick = () =>
+          menu(a.name, [
+            ["打开", () => card.querySelector("button").click()],
+            ...(guest
+              ? []
+              : ["重命名", "复制工程"].map((label) => [
+                  label,
+                  () =>
+                    make(
+                      label,
+                      "工程名称",
+                      async (name) => {
+                        if (dirty && key === a.project)
+                          throw Error("请先返回编辑器保存当前草稿");
+                        const data = await api("get_project", {
+                          project: a.project,
+                          layout: true,
+                        });
+                        data.name = name;
+                        const copy = label === "复制工程";
+                        if (copy) delete data.revision;
+                        await api("save_project", {
+                          project: copy ? "" : a.project,
+                          data,
+                        });
+                        if (!copy && key === a.project) await load(key, true);
+                        await showHome();
+                      },
+                      false,
+                      false,
+                      a.name + (label === "复制工程" ? " 副本" : ""),
+                    ),
+                ])),
+            ...(localFiles
+              ? [["查看工程目录", () => $("folderButton").click()]]
+              : []),
+          ]);
+        container.append(card);
+        observer.observe(card);
+      }
+    }
+    function make(
+      title,
+      label,
+      apply,
+      multi = false,
+      info = false,
+      value = "",
+    ) {
+      if (!checkDraft()) return;
+      $("makeTitle").textContent = title;
+      $("makeLabel").textContent = label;
+      const input = $(multi ? "batchInput" : "titleInput");
+      for (const id of ["titleInput", "batchInput"]) {
+        $(id).hidden = $(id) !== input;
+        $(id).required = $(id) === input;
+      }
+      input.value = value;
+      $("moreInfo").hidden = !info;
+      $("makeInfo").value = "";
+      $("makeError").textContent = "";
+      $("makeSubmit").textContent = value ? "确定" : "创建";
+      $("make").onsubmit = async (e) => {
+        e.preventDefault();
+        if (!input.value.trim()) return;
+        $("makeSubmit").disabled = true;
+        try {
+          await apply(input.value.trim(), $("makeInfo").value.trim());
+          $("createBox").close();
+        } catch (e) {
+          $("makeError").textContent = e.message;
+        } finally {
+          $("makeSubmit").disabled = false;
+        }
+      };
+      $("createBox").showModal();
+      input.select();
+    }
+    function menu(title, entries) {
+      const list = $("choices");
+      list.replaceChildren();
+      $("actions").querySelector("b").textContent = title;
+      for (const [name, fn] of entries) {
+        const b = document.createElement("button");
+        b.textContent = name;
+        b.onclick = () => {
+          $("actions").close();
+          fn();
+        };
+        list.append(b);
+      }
+      $("actions").showModal();
+    }
+    $("homeBtn").onclick = showHome;
+    $("resume").onclick = workspace;
+    $("searchHome").oninput = showLibrary;
+    $("toggleList").onclick = () => {
+      $("toggleList").textContent = $("library").classList.toggle("list")
+        ? "▦ 卡片"
+        : "☷ 列表";
+    };
+    $("startBlank").onclick = () => create();
+    $("startData").onclick = () => {
+      $("feedback").textContent = "";
+      $("scope").textContent = "从数据创建";
+      $("exchange").classList.add("importOnly");
+      $("exchange").showModal();
+    };
+    $("exchange").onclose = () => {
+      $("exchange").classList.remove("importOnly");
+    };
     function create() {
       if (dirty && !confirm("放弃未保存的修改？")) return;
-      const name = prompt("新工程名称")?.trim();
-      if (!name) return;
-      loadTicket++;
-      busy = false;
-      p = { name, description: "", blocks: [], cells: [], layout: {} };
-      sel = key = "";
-      conflict = false;
-      $("projects").selectedIndex = -1;
-      draw();
-      fit();
-      change();
+      make(
+        "新建工程",
+        "工程名称",
+        (name, description) => {
+          loadTicket++;
+          busy = false;
+          p = { name, description, blocks: [], cells: [], layout: {} };
+          sel = key = "";
+          conflict = false;
+          $("projects").selectedIndex = -1;
+          workspace();
+          resetUI();
+          draw();
+          fit();
+          change();
+          baseline();
+        },
+        false,
+        true,
+      );
     }
+    function editRules() {
+      if (!p || !checkDraft()) return;
+      let rules = structuredClone(p.constraints || []);
+      const list = $("rulesList");
+      function paint() {
+        list.replaceChildren();
+        for (const r of rules) {
+          const row = document.createElement("article");
+          row.innerHTML =
+            '<input placeholder="编号"><input placeholder="目标编码，以逗号分隔"><textarea placeholder="约束内容"></textarea><button class="danger">移除</button>';
+          const [id, targets, content, remove] = row.children;
+          id.value = r.id;
+          targets.value = r.targets.join(", ");
+          content.value = r.content;
+          id.oninput = () => (r.id = id.value.trim());
+          targets.oninput = () =>
+            (r.targets = targets.value.split(/[,，\s]+/).filter(Boolean));
+          content.oninput = () => (r.content = content.value);
+          remove.onclick = () => {
+            rules = rules.filter((a) => a !== r);
+            paint();
+          };
+          list.append(row);
+        }
+      }
+      $("rulesRaw").checked = false;
+      $("rulesText").hidden = true;
+      $("ruleForm").hidden = false;
+      $("rulesRaw").onchange = () => {
+        const raw = $("rulesRaw").checked;
+        try {
+          if (raw) $("rulesText").value = json(rules);
+          else {
+            const next = parseData($("rulesText").value);
+            verify({ ...p, constraints: next });
+            rules = next;
+            paint();
+          }
+        } catch (e) {
+          alert(e.message);
+          $("rulesRaw").checked = true;
+          return;
+        }
+        $("rulesText").hidden = !raw;
+        $("ruleForm").hidden = raw;
+      };
+      $("newRule").onclick = () => {
+        let i = 1;
+        while (rules.some((r) => r.id === "R" + i)) i++;
+        rules.push({ id: "R" + i, targets: [sel || "*"], content: "" });
+        paint();
+      };
+      $("applyRules").onclick = () => {
+        try {
+          const constraints = $("rulesRaw").checked
+            ? parseData($("rulesText").value)
+            : rules;
+          ensure(Array.isArray(constraints), "请提供约束列表");
+          verify({ ...p, constraints });
+          p.constraints = constraints;
+          change();
+          detail();
+          $("rulesDialog").close();
+        } catch (e) {
+          alert(e.message);
+        }
+      };
+      paint();
+      $("rulesDialog").showModal();
+    }
+
     $("new").onclick = create;
     $("projects").onchange = (e) => load(e.target.value, true);
     $("reload").onclick = () => load(key, true);
@@ -980,6 +2562,7 @@
       try {
         const r = await api("save_project", { project: key, data: p });
         key = r.project;
+        recent(key);
         p.revision = r.revision;
         dirty = conflict = false;
         if (!$("projects").querySelector('option[value="' + key + '"]'))
@@ -999,45 +2582,20 @@
         freeze(false);
       }
     };
-    function add(prefix, isCell = false) {
-      let id,
-        i = 0;
-      do {
-        id =
-          prefix +
-          (isCell
-            ? String(++i).padStart(3, "0")
-            : String.fromCharCode(65 + i++));
-      } while (find(id));
-      if (!isCell && i > 26) return alert("同级最多 26 个板块");
-      const name = prompt(id + " 名称")?.trim();
-      if (!name) return;
-      if (isCell) {
-        const a = {
-          id,
-          name,
-          file: "",
-          requirements: "",
-          instructions: "",
-        };
-        p.cells.push(a);
-        arrange();
-      } else p.blocks.push({ id, name, description: "" });
-      change();
-      choose(id);
-      if (isCell) {
-        fit();
-        $("file")?.focus();
-      }
-    }
     $("add").onclick = () => p && add("");
-    function choose(id) {
-      if (!checkDraft()) return;
-      sel = id;
-      draw();
-    }
     function draw() {
       draftNotice();
+      if (!key && p) {
+        let option = Array.from($("projects").options).find(
+          (a) => a.value === "",
+        );
+        if (!option) {
+          option = new Option(p.name, "");
+          $("projects").add(option);
+        }
+        option.textContent = p.name + " · 草稿";
+        $("projects").value = "";
+      }
       $("tree").innerHTML = [
         { id: "", name: p.name },
         ...all().sort((a, b) => a.id.localeCompare(b.id)),
@@ -1062,69 +2620,14 @@
         .forEach(
           (b) =>
             (b.onclick = () => {
-              choose(b.dataset.id);
-              if (p.layout[sel]) fit();
+              navigate(b.dataset.id);
             }),
         );
+      filterTree();
       graph();
       detail();
     }
-    function graph() {
-      const edges = [];
-      world.innerHTML =
-        p.cells
-          .map((a) => {
-            const { x: X, y: Y } = p.layout[a.id];
-            for (const id of depList(a)) {
-              const t = p.layout[id],
-                horizontal = Math.abs(X - t.x) > Math.abs(Y - t.y),
-                dx = horizontal ? Math.sign(t.x - X) * 106 : 0,
-                dy = horizontal ? 0 : Math.sign(t.y - Y) * 58;
-              edges.push(
-                '<path d="M' +
-                  (X + 103 + dx) +
-                  " " +
-                  (Y + 54 + dy) +
-                  " L" +
-                  (t.x + 103 - dx) +
-                  " " +
-                  (t.y + 54 - dy) +
-                  '" stroke="' +
-                  ([a.id, id].includes(sel) ? "#007e70" : "#9daebc") +
-                  '" stroke-width="2" marker-end="url(#arrow)"/>',
-              );
-            }
-            return (
-              '<button class="card ' +
-              (sel === a.id ? "active" : "") +
-              '" data-id="' +
-              a.id +
-              '" style="left:' +
-              X +
-              "px;top:" +
-              Y +
-              'px"><span>' +
-              esc(find(parent(a.id)).name.slice(0, 7)) +
-              "</span><code>" +
-              a.id +
-              "</code><strong>" +
-              esc(a.name) +
-              "</strong><small>" +
-              esc(a.file || "待填写文件路径") +
-              "</small></button>"
-            );
-          })
-          .join("") +
-        '<svg width="1" height="1"><defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#007e70"/></marker></defs>' +
-        edges.join("") +
-        "</svg>";
-      $("hint").textContent = p.cells.length
-        ? p.cells.length +
-          " 个文件 · " +
-          edges.length +
-          " 条依赖　 拖动空白平移，滚轮缩放"
-        : "从左侧新建板块，再向板块添加文件格子";
-    }
+
     const directory = parseData($("catalog").textContent);
     const scene = $("scenario");
     for (const label of [...directory.scenarios, "全部字段"])
@@ -1273,7 +2776,6 @@
         input.placeholder = f.description;
         input.value = structured ? json(data[k]) : (data[k] ?? "");
         input.oninput = () => {
-          change();
           let value = input.value;
           if (structured) {
             try {
@@ -1287,16 +2789,36 @@
           }
           ensureParent();
           data[k] = value;
+          change();
           if ($("readyStatus"))
             $("readyStatus").textContent = readinessLabel(a);
           if (k === "name" || k === "file") graph();
         };
         input.onblur = () => {
+          focusText = null;
           if (k === "name") {
             const n = $("tree").querySelector('[data-id="' + sel + '"]');
             if (n) n.lastChild.textContent = a.name;
           }
         };
+        if (input.tagName === "TEXTAREA") {
+          const expand = document.createElement("button");
+          expand.textContent = "放大";
+          expand.className = "expand";
+          expand.onclick = (e) => {
+            e.preventDefault();
+            $("bigTitle").textContent = f.name;
+            $("bigText").value = input.value;
+            $("bigEditor").showModal();
+            $("bigText").focus();
+            $("bigSave").onclick = () => {
+              input.value = $("bigText").value;
+              input.dispatchEvent(new Event("input"));
+              if (input.validity.valid) $("bigEditor").close();
+            };
+          };
+          lab.append(expand);
+        }
         box.append(input);
         container.append(box);
       }
@@ -1358,7 +2880,11 @@
             if (!d.open || d.dataset.built) return;
             d.dataset.built = "1";
             for (const f of list.filter(
-              (f) => mode(f) === "●" || data[f.key] != null,
+              (f) =>
+                mode(f) === "●" ||
+                data[f.key] != null ||
+                (type === "connection" &&
+                  ["linkType", "target", "interfaces"].includes(f.key)),
             ))
               row(d, f, data, prefix, save);
             const more = list.filter((f) => !expanded.has(prefix + f.key));
@@ -1601,7 +3127,15 @@
             draw();
           }
         };
-        panel.append(select);
+        const search = document.createElement("input");
+        search.placeholder = "搜索依赖编码或名称";
+        search.oninput = () => {
+          for (const o of select.options)
+            o.hidden =
+              !!o.value &&
+              !o.text.toLowerCase().includes(search.value.toLowerCase());
+        };
+        panel.append(search, select);
         panel.insertAdjacentHTML("beforeend", "<label>被以下文件依赖</label>");
         for (const t of p.cells.filter((t) => depList(t).includes(sel)))
           btn(t.id, () => choose(t.id));
@@ -1614,6 +3148,25 @@
       } else {
         btn(sel ? "＋ 子板块" : "＋ 板块", () => add(sel));
         if (sel) btn("＋ 文件格子", () => add(sel, true), "primary");
+        if (sel) {
+          btn(p.layout[sel]?.fold ? "展开" : "折叠", () => toggleFold(sel));
+          const colors = document.createElement("section");
+          colors.style.marginTop = "14px";
+          palette.forEach(([bg, stroke], i) => {
+            const b = document.createElement("button");
+            b.title = "板块颜色 " + (i + 1);
+            b.style.background = bg;
+            b.style.borderColor = stroke;
+            b.textContent = "　";
+            b.onclick = () => {
+              blockLayout(sel).tint = i;
+              change();
+              graph();
+            };
+            colors.append(b);
+          });
+          panel.append(colors);
+        }
       }
       for (const r of p.constraints || [])
         if (
@@ -1719,29 +3272,7 @@
         "translate(" + x + "px," + y + "px) scale(" + z + ")";
       $("scale").textContent = Math.round(z * 100) + "%";
     }
-    function fit() {
-      const points = Object.values(p.layout);
-      if (!points.length) {
-        x = y = 0;
-        z = 1;
-        return view();
-      }
-      const xs = points.map((t) => t.x),
-        ys = points.map((t) => t.y),
-        l = Math.min(...xs),
-        t = Math.min(...ys),
-        w = Math.max(...xs) - l + 206,
-        h = Math.max(...ys) - t + 109;
-      z = Math.min(
-        1.2,
-        (canvas.clientWidth - 60) / w,
-        (canvas.clientHeight - 130) / h,
-      );
-      z = Math.max(0.05, z);
-      x = (canvas.clientWidth - w * z) / 2 - l * z;
-      y = (canvas.clientHeight - h * z) / 2 - t * z;
-      view();
-    }
+
     function zoom(f, X = canvas.clientWidth / 2, Y = canvas.clientHeight / 2) {
       const n = Math.max(0.05, Math.min(3, z * f));
       x = X - ((X - x) * n) / z;
@@ -1757,38 +3288,457 @@
       const r = canvas.getBoundingClientRect();
       zoom(e.deltaY > 0 ? 0.9 : 1.1, e.clientX - r.left, e.clientY - r.top);
     };
-    canvas.onpointerdown = (e) => {
-      if (!p || e.target.closest("footer")) return;
-      const id = e.target.closest(".card")?.dataset.id;
-      canvas.setPointerCapture(e.pointerId);
+    function add(prefix = "", isCell = false, point = null) {
+      if (!p) return;
+      const ids = new Set(all().map((a) => a.id));
+      let i = 0;
+      function next() {
+        let id;
+        do {
+          if (!isCell && i === 26) throw Error("同级最多 26 个板块");
+          id =
+            prefix +
+            (isCell
+              ? String(++i).padStart(3, "0")
+              : String.fromCharCode(65 + i++));
+        } while (ids.has(id));
+        ids.add(id);
+        return id;
+      }
+      make(
+        isCell
+          ? "添加文件到 " + prefix
+          : prefix
+            ? "添加子板块到 " + prefix
+            : "添加一级板块",
+        isCell ? "每行一个文件名称，自动分配编码" : "板块名称",
+        (name, description) => {
+          const names = isCell
+            ? name
+                .split(/\r?\n/)
+                .map((t) => t.trim())
+                .filter(Boolean)
+            : [name];
+          const created = names.map((name) => ({ name, id: next() }));
+          const occupied = p.cells.map((a) => cellBox(p.layout[a.id])),
+            frame = shapes()[prefix];
+          if (prefix)
+            for (let k = prefix; k; k = parent(k))
+              if (p.layout[k]) p.layout[k].fold = false;
+          const anchor =
+            point ||
+            (frame ? { x: frame.x + 28, y: frame.y + 66 } : { x: 0, y: 0 });
+          occupied.push(
+            ...Object.entries(shapes())
+              .filter(([id]) => isBlock(id) && !prefix.startsWith(id))
+              .map(([, r]) => r),
+          );
+          const cols = Math.max(
+            2,
+            Math.ceil(
+              Math.sqrt(
+                created.length +
+                  p.cells.filter((a) => parent(a.id) === prefix).length,
+              ),
+            ),
+          );
+          let index = 0;
+          for (const t of created) {
+            let loc;
+            do {
+              loc = {
+                x: anchor.x + (index % cols) * 285,
+                y: anchor.y + Math.floor(index / cols) * 175,
+              };
+              index++;
+            } while (
+              occupied.some(
+                (r) =>
+                  loc.x < r.x + r.w + 20 &&
+                  loc.x + (isCell ? 226 : 290) > r.x &&
+                  loc.y < r.y + r.h + 20 &&
+                  loc.y + 135 > r.y,
+              )
+            );
+            p.layout[t.id] = loc;
+            occupied.push(cellBox(loc));
+            if (isCell) p.cells.push(t);
+            else p.blocks.push({ ...t, description });
+          }
+          if (activeMode !== "all") $("viewMode").value = activeMode = "all";
+          change();
+          choose(created[0].id);
+          if (created.length > 1) fit();
+          else center(sel);
+        },
+        isCell,
+        !isCell,
+      );
+    }
+    function choose(id) {
+      if (!checkDraft()) return;
+      if (scope && !find(scope)) {
+        scope = "";
+        activeMode = $("viewMode").value = "all";
+      }
+      edge = null;
+      sel = id;
+      selection = new Set(id ? [id] : []);
+      panel.scrollTop = 0;
+      draw();
+    }
+    function showLink(u, v) {
+      if (!checkDraft()) return;
+      if (isBlock(u) || isBlock(v)) {
+        navigate(isBlock(u) ? u : v);
+        return;
+      }
+      choose(u);
+      edge = u + "-" + v;
+      graph();
+      const d = Array.from(panel.querySelectorAll("details")).find(
+        (d) => d.querySelector("summary").textContent === "连接契约 → " + v,
+      );
+      if (d) {
+        d.open = true;
+        const remove = document.createElement("button");
+        remove.textContent = "解除连接";
+        remove.className = "danger";
+        remove.onclick = () => {
+          if (!confirm("解除 " + u + " → " + v + " 并删除此连接契约？")) return;
+          const t = find(u);
+          if (t.links) delete t.links[v];
+          t.dependencies =
+            t.dependencies.length === 1
+              ? null
+              : t.dependencies.filter((k) => k !== v);
+          change();
+          choose(u);
+        };
+        d.append(remove);
+        panel.prepend(d);
+        panel.scrollTop = 0;
+        main.classList.remove("rightOff");
+      }
+    }
+    function connect(u, v) {
+      if (!v || isBlock(v) || u === v) return;
+      const a = find(u);
+      if (!depList(a).includes(v)) {
+        (a.dependencies ??= []).push(v);
+        change();
+      }
+      showLink(u, v);
+    }
+    function filterTree() {
+      const q = $("treeSearch").value.trim().toLowerCase();
+      for (const node of $("tree").children)
+        node.hidden = !!q && !node.textContent.toLowerCase().includes(q);
+    }
+    $("treeSearch").oninput = filterTree;
+    $("emptyAction").onclick = () => (p.blocks.length ? setMode("all") : add());
+    function setMode(name) {
+      scope =
+        name === "block"
+          ? (isBlock(sel) ? sel : parent(sel)) || p.blocks[0]?.id || ""
+          : name === "local"
+            ? sel || p.cells[0]?.id || ""
+            : "";
+      activeMode = $("viewMode").value = name;
+      graph();
+      fit();
+    }
+    $("viewMode").onchange = (e) => setMode(e.target.value);
+    $("lines").onchange = graph;
+    $("leftToggle").onclick = () => main.classList.toggle("leftOff");
+    $("rightToggle").onclick = () => main.classList.toggle("rightOff");
+    $("handle").onpointerdown = (e) => {
+      main.classList.remove("rightOff");
+      $("handle").setPointerCapture(e.pointerId);
+    };
+    $("handle").onpointermove = (e) => {
+      if ($("handle").hasPointerCapture(e.pointerId))
+        main.style.setProperty(
+          "--right",
+          Math.max(240, Math.min(innerWidth * 0.55, innerWidth - e.clientX)) +
+            "px",
+        );
+    };
+    $("layoutMode").onchange = (e) => {
+      const mode = e.target.value;
+      e.target.value = "";
+      if (!mode) return;
+      if (["left", "top", "spreadX", "spreadY"].includes(mode)) {
+        const points = [...selection]
+          .filter((id) => !isBlock(id))
+          .map((id) => p.layout[id]);
+        if (points.length < 2) return message("请先多选文件", true);
+        const axis = mode === "left" || mode === "spreadX" ? "x" : "y";
+        points.sort((a, b) => a[axis] - b[axis]);
+        const step = mode.startsWith("spread")
+          ? Math.max(
+              axis === "x" ? 230 : 135,
+              (points.at(-1)[axis] - points[0][axis]) / (points.length - 1),
+            )
+          : 0;
+        points.forEach((r, i) => (r[axis] = points[0][axis] + step * i));
+      } else pack(mode);
+      change();
+      graph();
+      fit();
+    };
+    $("multi").onclick = () => $("multi").classList.toggle("active");
+    function point(e) {
+      const box = canvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - box.left - x) / z,
+        y: (e.clientY - box.top - y) / z,
+      };
+    }
+    function atPoint(pos) {
+      return p.blocks
+        .filter((a) => {
+          const r = frames[a.id];
+          return (
+            r &&
+            pos.x > r.x &&
+            pos.x < r.x + r.w &&
+            pos.y > r.y &&
+            pos.y < r.y + r.h
+          );
+        })
+        .sort((a, b) => b.id.length - a.id.length)[0]?.id;
+    }
+    function popup(e) {
+      if (e.target.closest("footer,#emptyCanvas")) return;
+      e.preventDefault();
+      const pos = point(e),
+        id = e.target.closest("[data-id]")?.dataset.id || atPoint(pos);
       if (id) choose(id);
+      const group = isBlock(id || "") ? id : parent(id || "");
+      const options = [["＋ 新建一级板块", () => add("", false, pos)]];
+      if (group)
+        options.unshift(
+          ["＋ 添加文件（可批量）", () => add(group, true, pos)],
+          ["＋ 新建子板块", () => add(group, false, pos)],
+        );
+      if (id && !isBlock(id))
+        options.push([
+          "复制文件设计",
+          () => {
+            const t = structuredClone(find(id));
+            let i = 1;
+            while (find(group + String(i).padStart(3, "0"))) i++;
+            t.id = group + String(i).padStart(3, "0");
+            t.name += " 副本";
+            delete t.file;
+            delete t.record;
+            delete t.task;
+            p.cells.push(t);
+            arrange();
+            change();
+            navigate(t.id);
+          },
+        ]);
+      if (id)
+        options.push([
+          "删除 " + id,
+          () => panel.querySelector(":scope > button.danger")?.click(),
+        ]);
+      menu(id || "画布操作", options);
+    }
+    canvas.oncontextmenu = popup;
+    canvas.ondblclick = (e) => {
+      if (!e.target.closest("[data-id],.edge")) popup(e);
+    };
+    canvas.onpointerdown = (e) => {
+      if (
+        !p ||
+        e.button !== 0 ||
+        e.target.closest("footer,#emptyCanvas") ||
+        !checkDraft()
+      )
+        return;
+      const item = e.target.closest("[data-id]"),
+        id = item?.dataset.id,
+        op = e.target.dataset.op;
+      if (op === "add") {
+        add(id, true);
+        return;
+      }
+      if (op === "fold") {
+        toggleFold(id);
+        return;
+      }
+      if (e.target.dataset.link) {
+        showLink(...e.target.dataset.link.split("-"));
+        return;
+      }
+      if (activeMode === "overview" && id) {
+        choose(id);
+        return;
+      }
+      const multi =
+        e.shiftKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        $("multi").classList.contains("active");
       drag = {
         id,
         X: e.clientX,
         Y: e.clientY,
-        ...(id ? p.layout[id] : { x, y }),
+        x,
+        y,
+        start: point(e),
+        kind: multi ? "box" : "pan",
       };
+      canvas.setPointerCapture(e.pointerId);
+      if (!id) return;
+      if (e.target.closest(".port")) {
+        drag.kind = "wire";
+        return;
+      }
+      if (e.target.closest(".corner")) {
+        drag.kind = "size";
+        drag.rect = frames[id];
+        return;
+      }
+      if (multi) {
+        if (selection.has(id)) selection.delete(id);
+        else selection.add(id);
+        sel = [...selection].at(-1) || "";
+        edge = null;
+        draw();
+        if (!selection.has(id)) {
+          drag.kind = "noop";
+          return;
+        }
+      } else if (!selection.has(id) || selection.size === 1) choose(id);
+      const ids = new Set(selection);
+      for (const k of selection)
+        if (isBlock(k))
+          for (const t of all()) if (t.id.startsWith(k)) ids.add(t.id);
+      drag.kind = "move";
+      drag.orig = [...ids].map((k) => [k, p.layout[k] || frames[k]]);
     };
     canvas.onpointermove = (e) => {
       if (!drag) return;
       const dx = e.clientX - drag.X,
         dy = e.clientY - drag.Y;
-      if (drag.id) {
-        if (dx || dy) {
-          Object.assign(p.layout[drag.id], {
-            x: drag.x + dx / z,
-            y: drag.y + dy / z,
-          });
-          change();
+      if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+      drag.moved = true;
+      const pos = point(e);
+      switch (drag.kind) {
+        case "pan":
+          x = drag.x + dx;
+          y = drag.y + dy;
+          view();
+          break;
+        case "move":
+          for (const [k, o] of drag.orig) {
+            const q = $("snap").checked ? 10 : 1;
+            p.layout[k] = {
+              ...o,
+              x: q * Math.round((o.x + dx / z) / q),
+              y: q * Math.round((o.y + dy / z) / q),
+            };
+          }
           graph();
+          break;
+        case "size": {
+          const a = blockLayout(drag.id);
+          a.w = Math.max(270, drag.rect.w + dx / z);
+          a.h = Math.max(130, drag.rect.h + dy / z);
+          graph();
+          break;
         }
-      } else {
-        x = drag.x + dx;
-        y = drag.y + dy;
-        view();
+        case "wire": {
+          const r = frames[drag.id];
+          $("wire").setAttribute(
+            "d",
+            "M" + (r.x + 206) + " " + (r.y + 54) + "L" + pos.x + " " + pos.y,
+          );
+          world.querySelector(".target")?.classList.remove("target");
+          document
+            .elementFromPoint(e.clientX, e.clientY)
+            ?.closest(".card")
+            ?.classList.add("target");
+          break;
+        }
+        case "box": {
+          const r = canvas.getBoundingClientRect();
+          Object.assign($("marquee").style, {
+            left: Math.min(drag.X, e.clientX) - r.left + "px",
+            top: Math.min(drag.Y, e.clientY) - r.top + "px",
+            width: Math.abs(dx) + "px",
+            height: Math.abs(dy) + "px",
+          });
+          $("marquee").hidden = false;
+        }
       }
     };
-    canvas.onlostpointercapture = () => (drag = null);
+    canvas.onpointerup = (e) => {
+      const d = drag;
+      if (!d) return;
+      drag = null;
+      $("marquee").hidden = true;
+      if (d.kind === "wire") {
+        const target = document
+          .elementFromPoint(e.clientX, e.clientY)
+          ?.closest(".card")?.dataset.id;
+        connect(d.id, target);
+        graph();
+      } else if (d.kind === "box") {
+        const end = point(e),
+          start = d.start;
+        selection = new Set(
+          visible.filter((k) => {
+            const r = frames[k];
+            return (
+              !isBlock(k) &&
+              r.x < Math.max(end.x, start.x) &&
+              r.x + r.w > Math.min(end.x, start.x) &&
+              r.y < Math.max(end.y, start.y) &&
+              r.y + r.h > Math.min(end.y, start.y)
+            );
+          }),
+        );
+        sel = [...selection].at(-1) || "";
+        edge = null;
+        draw();
+      } else if (d.kind === "move" || d.kind === "size") {
+        if (d.moved) change();
+      } else if (d.kind === "pan" && !d.moved) choose("");
+    };
+    canvas.onlostpointercapture = () => {
+      if (!drag) return;
+      if (drag.moved && ["move", "size"].includes(drag.kind)) change();
+      drag = null;
+      $("marquee").hidden = true;
+      graph();
+    };
+    document.addEventListener("keydown", (e) => {
+      if (
+        homeOpen() ||
+        !p ||
+        document.querySelector("dialog[open]") ||
+        e.target.closest("input,textarea,select")
+      )
+        return;
+      if (e.ctrlKey || e.metaKey) {
+        const k = e.key.toLowerCase();
+        if (!["s", "z", "y"].includes(k)) return;
+        e.preventDefault();
+        $(
+          k === "s" ? "save" : k === "y" || e.shiftKey ? "redo" : "undo",
+        ).click();
+      }
+      if (e.key === "Escape") {
+        $("multi").classList.remove("active");
+        choose("");
+      }
+    });
+
     window.onbeforeunload = (e) => {
       if (dirty) {
         e.preventDefault();
@@ -2020,15 +3970,19 @@
       busy = false;
       p = q;
       if (fresh) {
+        workspace();
         key = "";
         conflict = false;
         $("projects").selectedIndex = -1;
       }
       arrange();
       sel = parts[0]?.id || p.cells[0]?.id || p.blocks[0]?.id || "";
+      if (fresh) resetUI();
+      selection = new Set(sel ? [sel] : []);
       draw();
       fit();
       change();
+      if (fresh) baseline();
       $("exchange").close();
     }
     function taskProject() {
@@ -2224,23 +4178,6 @@
         $("feedback").textContent = e.message;
       }
     }
-    function editRules() {
-      $("rulesText").value = json(p.constraints || []);
-      $("rulesDialog").showModal();
-    }
-    $("applyRules").onclick = () => {
-      try {
-        const constraints = parseData($("rulesText").value);
-        ensure(Array.isArray(constraints), "请填写数组");
-        verify({ ...p, constraints });
-        p.constraints = constraints;
-        change();
-        detail();
-        $("rulesDialog").close();
-      } catch (e) {
-        alert(e.message);
-      }
-    };
 
     const remoteBox = $("remoteBox");
     const localUI =
@@ -2353,12 +4290,15 @@
         layout: {},
       };
       key = sel = "";
+      resetUI();
       draw();
       message("离线模式");
-    } else load();
+    }
+    showHome();
     setInterval(() => {
       if (
         key &&
+        !homeOpen() &&
         !document.querySelector("dialog[open]") &&
         !document.querySelector("main").inert
       )
