@@ -18,9 +18,9 @@ func openWorkbench() {
 	if len(os.Args) > 1 && os.Args[1] == "--background" {
 		return
 	}
-	cmd := exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", "http://127.0.0.1:8765/?v=0.3.2")
+	cmd := exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", "http://127.0.0.1:8765/?v=0.4.0")
 	if cmd.Run() != nil {
-		startupError("后台已运行。请在浏览器打开 http://127.0.0.1:8765/?v=0.3.2")
+		startupError("后台已运行。请在浏览器打开 http://127.0.0.1:8765/?v=0.4.0")
 	}
 }
 func startupError(msg string) { dialog(msg, 0x30) }

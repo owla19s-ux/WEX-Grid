@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <meta name="viewport" content="width=device-width,initial-scale=1" /><meta
     charset="utf-8"
-  /><title>WEX Grid 0.3.2 · 工程设计</title>
+  /><title>WEX Grid 0.4.0 · 工程设计</title>
   <style>
     * {
       box-sizing: border-box;
@@ -974,11 +974,85 @@
       font-size: 13px;
       line-height: 2;
     }
+    #sheetbar,
+    #tabs,
+    .sheetTools {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      overflow: auto;
+    }
+    #sheetbar {
+      flex-shrink: 0;
+      background: white;
+      border-bottom: 1px solid var(--line);
+      padding: 7px 12px;
+    }
+    #tabs {
+      flex: 1;
+      min-width: 90px;
+    }
+    #tabs button {
+      border-color: transparent;
+      color: #476273;
+    }
+    #tabs .active {
+      color: #006353;
+      font-weight: 600;
+      border-color: #90d3c8;
+    }
+    #sheetbar button {
+      font-size: 13px;
+      padding: 7px 12px;
+    }
+    .pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+    }
+    #batchBox label,
+    #seed label {
+      display: block;
+      margin: 9px 0;
+    }
+    #batchBox input,
+    #batchBox select,
+    #seed input,
+    #moveBox select {
+      display: block;
+      width: 100%;
+      margin-top: 4px;
+    }
+    #estimate {
+      background: #e8f7f3;
+      color: #116356;
+      border-radius: 9px;
+      padding: 12px;
+    }
+    .sheetTools {
+      flex-wrap: wrap;
+      padding: 6px 0;
+    }
+    .sheetTools select {
+      max-width: 100%;
+    }
+    #sheetRows input {
+      min-width: 65px;
+      flex: 1;
+    }
+    @media (max-width: 740px) {
+      #sheetbar {
+        padding: 4px;
+      }
+      #sheetbar button {
+        padding: 6px;
+      }
+    }
   </style>
   <div id="home">
     <nav>
       <div class="wrap">
-        <b><i>⊞</i> WEX Grid 0.3.2</b><span>工程工作台</span
+        <b><i>⊞</i> WEX Grid 0.4.0</b><span>工程工作台</span
         ><small id="homeMode"></small
         ><button id="resume" hidden>继续编辑 →</button>
       </div>
@@ -1087,6 +1161,41 @@
         id="batchInput"
         placeholder="用户登录&#10;身份验证&#10;会话管理"
       ></textarea>
+      <label id="oneTarget" hidden
+        >放置位置<select id="oneBoard" style="width: 100%"></select
+      ></label>
+      <div id="seed" hidden>
+        <div class="pair">
+          <label
+            >层数<input
+              id="seedCount"
+              type="number"
+              min="1"
+              max="500"
+              value="1" /></label
+          ><label
+            >每层板块数<input
+              id="seedBoards"
+              type="number"
+              min="0"
+              max="2000"
+              value="0"
+          /></label>
+        </div>
+        <label
+          >层级名称（逗号分隔，可留空）<input
+            id="seedNames"
+            placeholder="整体架构，功能设计，具体实现"
+        /></label>
+        <label
+          >每板格子数（无板块时按每层）<input
+            id="seedItems"
+            type="number"
+            min="0"
+            max="5000"
+            value="0"
+        /></label>
+      </div>
       <div id="moreInfo">
         <label for="makeInfo">说明（可选）</label
         ><textarea id="makeInfo" placeholder="写下设计目的或职责"></textarea>
@@ -1110,7 +1219,7 @@
     <div id="choices"></div>
   </dialog>
   <header>
-    <button id="homeBtn" title="工程首页">▦ 工程首页 · 0.3.2</button>　<select
+    <button id="homeBtn" title="工程首页">▦ 工程首页 · 0.4.0</button>　<select
       id="projects"
     ></select
     ><button id="new">＋ 工程</button><span id="msg"></span
@@ -1276,10 +1385,116 @@
     <p>保留相关约束和未决事项。用于阅读和交接，完整备份请用「JSON 交换」。</p>
     <button id="sceneDownload" class="primary">下载场景 JSON</button>
   </dialog>
+  <div id="sheetbar">
+    <div id="tabs"></div>
+    <button id="newSheet">＋ 层级</button
+    ><button id="singleBoard">＋ 板块</button
+    ><button id="singleCell">＋ 格子</button><button id="organize">组织</button
+    ><button class="primary" id="many">▦ 批量创建</button>
+  </div>
+  <dialog id="batchBox">
+    <form id="batchForm">
+      <section>
+        <b>批量创建</b
+        ><button type="button" onclick="$('batchBox').close()">关闭</button>
+      </section>
+      <label
+        >创建方式<select id="how">
+          <option value="total">按总数均分</option>
+          <option value="each">按每层或每板数量</option>
+          <option value="empty">只创建空板</option>
+          <option value="custom">分别指定每板数量</option>
+        </select></label
+      >
+      <div class="pair">
+        <label
+          >层数<input
+            id="levels"
+            type="number"
+            min="1"
+            max="500"
+            value="1"
+            required
+        /></label>
+        <label id="boardLabel"
+          ><span>板块总数</span
+          ><input
+            type="number"
+            id="boardsN"
+            min="0"
+            max="2000"
+            value="2"
+            required
+        /></label>
+      </div>
+      <label id="sizeLabel"
+        >各板数量（用逗号分隔）<input id="sizes" value="2,4,3"
+      /></label>
+      <label id="amountLabel"
+        ><span>格子总数</span
+        ><input id="amount" type="number" min="1" max="5000" value="8" required
+      /></label>
+      <small
+        >板块为 0
+        时直接建自由格子。单层追加到当前层，多层从第一层起分配，缺少的层自动创建。</small
+      >
+      <div class="pair">
+        <label
+          >排列方式<select id="pattern">
+            <option value="grid">方阵</option>
+            <option value="row">横向</option>
+            <option value="column">纵向</option>
+            <option value="circle">环形</option>
+            <option value="random">随机排列</option>
+          </select></label
+        >
+        <label
+          >格子间距<input
+            id="spacing"
+            type="number"
+            min="12"
+            max="500"
+            value="34"
+            required
+        /></label>
+      </div>
+      <div class="pair" id="matrix">
+        <label
+          >行数<input id="nr" type="number" min="1" placeholder="自动" /></label
+        ><label
+          >列数<input id="nc" type="number" min="1" placeholder="自动"
+        /></label>
+      </div>
+      <p id="estimate"></p>
+      <button class="primary" id="commitMany">确认创建</button>
+    </form>
+  </dialog>
+  <dialog id="sheetBox">
+    <section>
+      <b>层级管理</b><button onclick="$('sheetBox').close()">关闭</button>
+    </section>
+    <div id="sheetRows"></div>
+    <p>调整展示顺序不会改变编码。删除前请先移走内容，解除跳转。</p>
+    <button id="appendSheet">＋ 新增层级</button>
+  </dialog>
+  <dialog id="moveBox">
+    <form id="moveForm">
+      <section>
+        <b>组织所选内容</b
+        ><button type="button" onclick="$('moveBox').close()">关闭</button>
+      </section>
+      <p id="moveCount"></p>
+      <label>目标层级<select id="destLayer"></select></label
+      ><label id="destLabel">画布板块<select id="destBoard"></select></label>
+      <p>仅修改画布归属。编码、工程依赖和继承约束保持不变。</p>
+      <button class="primary">确认移动</button>
+    </form>
+  </dialog>
   <div id="tools">
     <button id="leftToggle" title="折叠工程结构">☰ 结构</button>
     <select id="viewMode" aria-label="视图">
-      <option value="level">分层架构</option>
+      <option value="sheet">自由层级</option>
+      <option value="level">按编码下钻</option>
       <option value="all">全部板块</option>
       <option value="overview">工程总览</option>
       <option value="block">当前板块</option>
@@ -1565,6 +1780,7 @@
       return {
         data: structuredClone(p),
         id: sel,
+        sheet: activeMode === "sheet" ? sheet : null,
         layer: activeMode === "level" ? scope : null,
       };
     }
@@ -1605,6 +1821,10 @@
       edge = null;
       scope = prev.layer || "";
       $("viewMode").value = activeMode = prev.layer == null ? "all" : "level";
+      if (prev.sheet) {
+        sheet = prev.sheet;
+        activeMode = $("viewMode").value = "sheet";
+      }
       dirty = true;
       lastState = state();
       focusText = null;
@@ -1619,7 +1839,10 @@
       selection.clear();
       edge = null;
       scope = "";
-      $("viewMode").value = activeMode = "level";
+      sheet = sheets()[0].id;
+      $("viewMode").value = activeMode = p.canvasLayers?.length
+        ? "sheet"
+        : "level";
       $("treeSearch").value = "";
       $("multi").classList.remove("active");
       $("lines").value = "all";
@@ -1783,6 +2006,13 @@
       return p.layout[id];
     }
     function navigate(id) {
+      if (activeMode === "sheet") {
+        if (id && boardOf(id) && p.layout[boardOf(id)]?.fold) {
+          blockLayout(boardOf(id)).fold = false;
+          change();
+        }
+        return switchSheet(id ? layerOf(id) : sheet, id);
+      }
       if (activeMode === "level") return enter(parent(id), id);
       if (!checkDraft()) return;
       if (activeMode === "block") {
@@ -2107,17 +2337,693 @@
       }
       panel.append(box);
     }
+    let sheet = "",
+      batchBoard = "";
+    const sheets = () =>
+      p?.canvasLayers?.length
+        ? p.canvasLayers
+        : [{ id: "s1", name: "第 1 层" }];
+    const layerOf = (id) =>
+      sheets().some((s) => s.id === p.layout[id]?.canvas?.layer)
+        ? p.layout[id].canvas.layer
+        : sheets()[0].id;
+    function boardOf(id) {
+      const k = p.layout[id]?.canvas?.board ?? parent(id);
+      return k && isBlock(k) && layerOf(k) === layerOf(id) ? k : "";
+    }
+    function sheetPos(id) {
+      const l = blockLayout(id);
+      return (l.canvas ??= { layer: layerOf(id), x: l.x, y: l.y });
+    }
+    function sheetData() {
+      p.canvasLayers ??= [{ id: "s1", name: "第 1 层" }];
+      return p.canvasLayers;
+    }
+    function extend(n, names = []) {
+      const rows = sheetData();
+      for (let i = rows.length; i < n; i++) {
+        let j = i + 1;
+        while (
+          rows.some((a) => a.id === "s" + j || a.name === "第 " + j + " 层")
+        )
+          j++;
+        rows.push({ id: "s" + j, name: names[i] || "第 " + j + " 层" });
+      }
+    }
+    function tabs() {
+      const wrap = $("tabs");
+      wrap.replaceChildren();
+      for (const s of sheets()) {
+        const b = document.createElement("button");
+        b.textContent = s.name;
+        b.className = sheet === s.id && activeMode === "sheet" ? "active" : "";
+        b.onclick = () => switchSheet(s.id);
+        b.ondblclick = manage;
+        wrap.append(b);
+      }
+      const b = document.createElement("button");
+      b.textContent = "管理层级";
+      b.onclick = manage;
+      wrap.append(b);
+      wrap
+        .querySelector(".active")
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+    function switchSheet(id, focus = "") {
+      if (!checkDraft() || !sheets().some((s) => s.id === id)) return;
+      sheet = id;
+      scope = "";
+      activeMode = $("viewMode").value = "sheet";
+      if (
+        lastState &&
+        (lastState.data.canvasLayers || [{ id: "s1" }]).some((s) => s.id === id)
+      ) {
+        lastState.sheet = id;
+        lastState.layer = null;
+        lastState.id = focus;
+      }
+      choose(focus);
+      fit();
+      if (focus) center(focus);
+    }
+    function manage() {
+      if (!checkDraft()) return;
+      const area = $("sheetRows");
+      area.replaceChildren();
+      sheets().forEach((a, i) => {
+        const row = document.createElement("section");
+        row.innerHTML =
+          '<input aria-label="层级名称"><button>改名</button><button>↑</button><button>↓</button><button>删除</button>';
+        const [name, save, up, down, remove] = row.children;
+        name.value = a.name;
+        up.disabled = !i;
+        down.disabled = i === sheets().length - 1;
+        remove.disabled = sheets().length === 1;
+        function update(fn) {
+          const ids = new Map(all().map((t) => [t.id, layerOf(t.id)]));
+          for (const [k, v] of ids) sheetPos(k).layer = v;
+          fn(sheetData());
+          if (!sheets().some((s) => s.id === sheet)) sheet = sheets()[0].id;
+          change();
+          draw();
+          manage();
+        }
+        save.onclick = () => {
+          const v = name.value.trim();
+          if (!v || sheets().some((s, j) => j !== i && s.name === v))
+            return alert("请填写不重复的层名");
+          update((list) => (list[i].name = v));
+        };
+        for (const [button, dir] of [
+          [up, -1],
+          [down, 1],
+        ])
+          button.onclick = () =>
+            update((list) => list.splice(i + dir, 0, ...list.splice(i, 1)));
+        remove.onclick = () => {
+          if (
+            all().some(
+              (t) =>
+                (!t.freePool && layerOf(t.id) === a.id) ||
+                p.layout[t.id]?.canvas?.jump === a.id,
+            )
+          )
+            return alert("请先移走本层内容或解除指向此层的跳转");
+          if (confirm("删除空层 " + a.name + "？"))
+            update((list) => list.splice(i, 1));
+        };
+        area.append(row);
+      });
+      $("sheetBox").showModal();
+    }
+    $("newSheet").onclick = $("appendSheet").onclick = () => {
+      if (!checkDraft()) return;
+      $("sheetBox").close();
+      let i = sheets().length + 1;
+      while (sheets().some((a) => a.name === "第 " + i + " 层")) i++;
+      make(
+        "新增层级",
+        "层级名称",
+        (name) => {
+          if (sheets().some((a) => a.name === name)) throw Error("层名已存在");
+          extend(sheets().length + 1);
+          const s = p.canvasLayers.at(-1);
+          s.name = name;
+          switchSheet(s.id);
+          change();
+        },
+        false,
+        false,
+        "第 " + i + " 层",
+      );
+    };
+    function sheetRects() {
+      const rects = {},
+        groups = new Map();
+      for (const a of p.cells)
+        if (layerOf(a.id) === sheet) {
+          const r = p.layout[a.id];
+          rects[a.id] = cellBox(r.canvas || r);
+          const k = boardOf(a.id);
+          if (!groups.has(k)) groups.set(k, []);
+          groups.get(k).push(rects[a.id]);
+        }
+      const fallback = shapes();
+      for (const b of p.blocks)
+        if (!b.freePool && layerOf(b.id) === sheet) {
+          const k = b.id,
+            r = p.layout[k]?.canvas || fallback[k],
+            sub = groups.get(k) || [],
+            bb = bounds(sub);
+          const X = sub.length ? Math.min(r.x, bb.x - 27) : r.x,
+            Y = sub.length ? Math.min(r.y, bb.y - 66) : r.y;
+          rects[k] = {
+            x: X,
+            y: Y,
+            w: Math.max(270, r.w || 0, sub.length ? bb.x + bb.w - X + 27 : 0),
+            h: Math.max(140, r.h || 0, sub.length ? bb.y + bb.h - Y + 27 : 0),
+          };
+        }
+      return rects;
+    }
+    function layoutGroup(items, X, Y, cols, gap, pattern) {
+      const n = items.length,
+        r = Math.ceil(((206 + gap) * n) / (2 * Math.PI)),
+        width = 206 + gap,
+        height = 109 + gap;
+      if (pattern === "row") cols = n;
+      if (pattern === "column") cols = 1;
+      if (pattern === "random")
+        for (let i = n - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [items[i], items[j]] = [items[j], items[i]];
+        }
+      items.forEach((a, i) => {
+        const o = sheetPos(a.id),
+          angle = (2 * Math.PI * i) / n;
+        o.x = Math.round(
+          X +
+            (pattern === "circle"
+              ? r * (1 + Math.cos(angle))
+              : width * (i % cols)),
+        );
+        o.y = Math.round(
+          Y +
+            (pattern === "circle"
+              ? r * (1 + Math.sin(angle))
+              : height * Math.floor(i / cols)),
+        );
+      });
+      return bounds(items.map((t) => cellBox(sheetPos(t.id))));
+    }
+    function place(
+      groups,
+      layer,
+      pattern = "grid",
+      gap = 34,
+      columns = 0,
+      reset = false,
+    ) {
+      const used = new Set(
+        groups.flatMap((g) => [g.k, ...g.items.map((t) => t.id)]),
+      );
+      let Y = 0,
+        X = 0,
+        height = 0;
+      if (!reset)
+        for (const a of all())
+          if (!used.has(a.id) && layerOf(a.id) === layer) {
+            const r = p.layout[a.id]?.canvas || p.layout[a.id];
+            if (r) Y = Math.max(Y, r.y + (r.h || 150) + 48);
+          }
+      const across = Math.ceil(Math.sqrt(groups.length));
+      groups.forEach(({ k, items }, i) => {
+        if (i && i % across === 0) {
+          X = 0;
+          Y += height + 58;
+          height = 0;
+        }
+        const r = layoutGroup(
+          items,
+          X + (k ? 27 : 0),
+          Y + (k ? 66 : 0),
+          columns || Math.ceil(Math.sqrt(items.length)),
+          gap,
+          pattern,
+        );
+        if (k)
+          Object.assign(sheetPos(k), {
+            layer,
+            x: X,
+            y: Y,
+            w: Math.max(270, r.w + 54),
+            h: Math.max(140, r.h + 93),
+          });
+        const w = k ? sheetPos(k).w : r.w,
+          h = k ? sheetPos(k).h : r.h;
+        X += w + 58;
+        height = Math.max(height, h);
+      });
+    }
+    function plan() {
+      const how = $("how").value,
+        l = +$("levels").value,
+        boards = +$("boardsN").value,
+        amt = +$("amount").value;
+      const custom = how === "custom",
+        empty = how === "empty",
+        each = how === "each";
+      $("boardLabel").hidden = custom || !!batchBoard;
+      $("sizeLabel").hidden = !custom;
+      $("amountLabel").hidden = empty || custom;
+      $("boardLabel").firstElementChild.textContent = each
+        ? "每层板块数"
+        : "板块总数";
+      $("amountLabel").firstElementChild.textContent = each
+        ? boards
+          ? "每板格子数"
+          : "每层格子数"
+        : "格子总数";
+      $("amount").disabled = empty || custom;
+      $("boardsN").disabled = custom;
+      $("matrix").hidden = $("pattern").value !== "grid" || empty;
+      const even = (n, k) =>
+        Array.from(
+          { length: k },
+          (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0),
+        );
+      const customSizes = custom
+        ? $("sizes")
+            .value.trim()
+            .split(/[,，、\s]+/)
+            .map(Number)
+        : [];
+      const b = batchBoard
+        ? 1
+        : custom
+          ? customSizes.length
+          : each
+            ? boards * l
+            : boards;
+      const n = empty
+        ? 0
+        : custom
+          ? customSizes.reduce((a, c) => a + c, 0)
+          : each
+            ? amt * (b || l)
+            : amt;
+      if (
+        !Number.isInteger(l) ||
+        l < 1 ||
+        l > 500 ||
+        !Number.isInteger(b) ||
+        b < 0 ||
+        b > 2000 ||
+        !Number.isInteger(n) ||
+        n > 5000 ||
+        (!empty && n < 1) ||
+        customSizes.some((x) => !Number.isInteger(x) || x < 1)
+      )
+        throw Error("单批最多 500 层、2000 板、5000 格，请检查数量");
+      if ((b && l > b) || (empty && !b) || (!empty && n < (b || l)))
+        throw Error("每层、每板至少分配一项");
+      const sizes = custom ? customSizes : even(n, b || l),
+        nr = +$("nr").value,
+        nc = +$("nc").value;
+      if (!$("matrix").hidden && nr && nc && Math.max(...sizes) > nr * nc)
+        throw Error("行列容量不足，请增加行列或减少格子");
+      return {
+        l,
+        b,
+        n,
+        sizes,
+        counts: even(sizes.length, l),
+        columns: nc || (nr ? Math.ceil(Math.max(...sizes) / nr) : 0),
+      };
+    }
+    function estimate() {
+      try {
+        const { l, b, n } = plan();
+        $("estimate").textContent =
+          l +
+          " 层 · " +
+          (batchBoard ? "追加到 " + batchBoard : b + " 个板块") +
+          " · " +
+          n +
+          " 个格子";
+        $("commitMany").disabled = false;
+      } catch (e) {
+        $("estimate").textContent = e.message;
+        $("commitMany").disabled = true;
+      }
+    }
+    $("batchForm").oninput = (e) => {
+      if (
+        ["nr", "nc"].includes(e.target.id) &&
+        +$("nr").value &&
+        +$("nc").value &&
+        ["total", "each"].includes($("how").value)
+      ) {
+        $("amount").value =
+          +$("nr").value *
+          +$("nc").value *
+          ($("how").value === "total"
+            ? Math.max(+$("boardsN").value, +$("levels").value)
+            : 1);
+      }
+      estimate();
+    };
+    function batch(k = "", empty = false) {
+      if (!checkDraft()) return;
+      batchBoard = k;
+      $("batchForm").reset();
+      $("levels").disabled = $("how").disabled = !!k;
+      $("boardsN").value = k || empty ? 1 : 2;
+      $("how").value = empty ? "empty" : "total";
+      estimate();
+      $("batchBox").showModal();
+    }
+    $("singleBoard").onclick = () => {
+      if (!checkDraft()) return;
+      if (activeMode !== "sheet") switchSheet(sheet);
+      add();
+    };
+    $("singleCell").onclick = () => {
+      if (!checkDraft()) return;
+      const current = isBlock(sel) && !find(sel)?.freePool ? sel : "";
+      const dest = current ? layerOf(current) : sheet;
+      const options = $("oneBoard");
+      options.replaceChildren(new Option("自由格子（不放入板块）", ""));
+      for (const a of p.blocks)
+        if (!a.freePool && layerOf(a.id) === dest)
+          options.add(new Option(a.id + " · " + a.name, a.id));
+      options.value = current;
+      make(
+        "新建格子",
+        "格子名称（可选）",
+        (name, desc) => {
+          const prev = p,
+            priorSheet = sheet;
+          try {
+            p = structuredClone(prev);
+            sheet = dest;
+            batchBoard = options.value;
+            $("batchForm").reset();
+            spawnBatch({
+              l: 1,
+              b: batchBoard ? 1 : 0,
+              n: 1,
+              sizes: [1],
+              counts: [1],
+              columns: 1,
+            });
+            const a = p.cells.at(-1);
+            a.name = name || a.id;
+            if (desc) a.requirements = desc;
+            verify(p);
+            switchSheet(dest, a.id);
+            change();
+          } catch (e) {
+            p = prev;
+            sheet = priorSheet;
+            throw e;
+          } finally {
+            batchBoard = "";
+          }
+        },
+        false,
+        true,
+        "",
+        true,
+      );
+      $("oneTarget").hidden = false;
+    };
+    $("many").onclick = () => batch();
+    function boardAllocator(ids) {
+      const letter = (i) => String.fromCharCode(65 + i);
+      let cursor = 0;
+      function group(id) {
+        if (ids.has(id))
+          return p.blocks.some((t) => t.id === id && t.codeGroup === true);
+        ids.add(id);
+        p.blocks.push({
+          id,
+          name: "批量编码 " + id,
+          codeGroup: true,
+          freePool: true,
+        });
+        p.layout[id] = { x: 0, y: 0 };
+        return true;
+      }
+      return () => {
+        for (let j = 0; j < 25; j++) {
+          const id = letter(j);
+          if (!ids.has(id)) {
+            ids.add(id);
+            return id;
+          }
+        }
+        if (!group("Z"))
+          throw Error("旧工程 Z 编码已占用，请在已有板块内添加子板块");
+        while (cursor < 26 ** 3) {
+          const i = cursor++,
+            prefix =
+              "Z" +
+              letter(Math.floor(i / 676)) +
+              letter(Math.floor(i / 26) % 26),
+            id = prefix + letter(i % 26);
+          if (ids.has(id) || !group(prefix.slice(0, 2)) || !group(prefix))
+            continue;
+          ids.add(id);
+          return id;
+        }
+        throw Error("没有可用板块编码");
+      };
+    }
+    function spawnBatch({ l, b, n, sizes, counts, columns }) {
+      const oldFrame = batchBoard ? sheetRects()[batchBoard] : null;
+      const ids = new Set(all().map((a) => a.id)),
+        start = new Map();
+      const nextBoard = boardAllocator(ids);
+      let pool = p.blocks.find((t) => t.freePool && !t.codeGroup)?.id;
+      let ix = 0;
+      extend(l);
+      const allocated = [];
+      for (let i = 0; i < l; i++) {
+        const layer = l === 1 ? sheet : sheets()[i].id,
+          groups = [];
+        for (let j = 0; j < counts[i]; j++) {
+          let k = batchBoard || (b ? nextBoard() : "");
+          if (!k && !pool) {
+            pool = nextBoard();
+            p.blocks.push({ id: pool, name: "自由格子编码", freePool: true });
+            p.layout[pool] = { x: 0, y: 0 };
+          }
+          if (k && !batchBoard) {
+            p.blocks.push({ id: k, name: "板块 " + k });
+            p.layout[k] = { x: 0, y: 0, canvas: { layer, x: 0, y: 0 } };
+          }
+          const prefix = k || pool,
+            items = [];
+          for (let t = 0; t < sizes[ix]; t++) {
+            let no = start.get(prefix) || 0,
+              id;
+            do {
+              id = prefix + String(++no).padStart(3, "0");
+            } while (ids.has(id));
+            ids.add(id);
+            start.set(prefix, no);
+            const item = { id, name: id };
+            p.cells.push(item);
+            items.push(item);
+            p.layout[id] = {
+              x: 0,
+              y: 0,
+              canvas: { layer, board: k, x: 0, y: 0 },
+            };
+          }
+          ix++;
+          groups.push({ k, items });
+        }
+        allocated.push({ layer, groups });
+      }
+      for (const { layer, groups } of allocated) {
+        if (batchBoard) {
+          const k = batchBoard,
+            r = oldFrame,
+            items = groups[0].items;
+          layoutGroup(
+            items,
+            r.x + 27,
+            r.y + r.h + 10,
+            columns || Math.ceil(Math.sqrt(n)),
+            +$("spacing").value,
+            $("pattern").value,
+          );
+          blockLayout(k).fold = false;
+        } else
+          place(
+            groups,
+            layer,
+            $("pattern").value,
+            +$("spacing").value,
+            columns,
+          );
+      }
+      // Keep a useful overview for clients without canvas layers.
+      let bottom = 0;
+      for (const [k, pos] of Object.entries(p.layout))
+        if (!start.has(k) && !pos.canvas)
+          bottom = Math.max(bottom, pos.y + 180);
+      const heights = new Map();
+      for (const a of all()) {
+        const o = p.layout[a.id]?.canvas;
+        if (o)
+          heights.set(
+            o.layer,
+            Math.max(heights.get(o.layer) || 0, o.y + Math.max(o.h || 0, 160)),
+          );
+      }
+      const offsets = new Map();
+      for (const s of sheets()) {
+        offsets.set(s.id, bottom);
+        bottom += (heights.get(s.id) || 0) + 80;
+      }
+      for (const { groups } of allocated)
+        for (const { k, items } of groups)
+          for (const t of [
+            ...items,
+            ...(k && !batchBoard ? [{ id: k }] : []),
+          ]) {
+            const pos = p.layout[t.id];
+            pos.x = pos.canvas.x;
+            pos.y = pos.canvas.y + offsets.get(pos.canvas.layer);
+          }
+      return allocated[0].layer;
+    }
+    $("batchForm").onsubmit = (e) => {
+      e.preventDefault();
+      const original = p;
+      try {
+        const q = plan();
+        p = structuredClone(original);
+        const id = spawnBatch(q);
+        verify(p);
+        $("batchBox").close();
+        switchSheet(id);
+        change();
+      } catch (err) {
+        p = original;
+        $("estimate").textContent = err.message;
+      }
+    };
+    function sheetTools(a) {
+      const row = document.createElement("div");
+      row.className = "sheetTools";
+      row.innerHTML =
+        '<button type="button">移动到…</button><select aria-label="跳转层级"><option value="">不关联其他层</option></select><button>进入 ↗</button>';
+      const [move, list, go] = row.children;
+      if (isBlock(a.id)) {
+        const b = document.createElement("button");
+        b.textContent = "＋ 批量格子";
+        b.onclick = () => batch(a.id);
+        row.prepend(b);
+      }
+      move.onclick = organize;
+      for (const s of sheets())
+        if (s.id !== sheet) list.add(new Option("跳转至 " + s.name, s.id));
+      list.value = p.layout[a.id]?.canvas?.jump || "";
+      go.hidden = !list.value;
+      list.onchange = () => {
+        sheetPos(a.id).jump = list.value;
+        go.hidden = !list.value;
+        change();
+        graph();
+      };
+      go.onclick = () => switchSheet(list.value);
+      panel.append(row);
+    }
+    function organize() {
+      if (!checkDraft()) return;
+      if (activeMode !== "sheet")
+        return switchSheet(sel ? layerOf(sel) : sheet, sel);
+      if (!selection.size) return manage();
+      const boards = [...selection].some(isBlock);
+      $("moveCount").textContent =
+        "已选 " +
+        selection.size +
+        " 项" +
+        (boards ? " · 板块连同内部格子一起移动" : "");
+      const layer = $("destLayer"),
+        board = $("destBoard");
+      layer.replaceChildren(...sheets().map((s) => new Option(s.name, s.id)));
+      layer.value = sheet;
+      $("destLabel").hidden = boards;
+      layer.onchange = () => {
+        board.replaceChildren(new Option("自由放置", ""));
+        for (const a of p.blocks)
+          if (!a.freePool && layerOf(a.id) === layer.value)
+            board.add(new Option(a.id + " " + a.name, a.id));
+      };
+      layer.onchange();
+      $("moveForm").onsubmit = (e) => {
+        e.preventDefault();
+        const ids = new Set(selection);
+        for (const t of p.cells)
+          if (selection.has(boardOf(t.id)) && layerOf(t.id) === sheet)
+            ids.add(t.id);
+        const target = boards ? "" : board.value;
+        let dx = 0,
+          dy = 0;
+        const origin = bounds([...ids].map((k) => frames[k]).filter(Boolean));
+        if (target) {
+          const r = sheetRects()[target] || sheetPos(target);
+          dx = r.x + 27 - origin.x;
+          dy = r.y + (r.h || 140) + 15 - origin.y;
+        } else if (layer.value !== sheet) {
+          let bottom = 0;
+          for (const t of all())
+            if (layerOf(t.id) === layer.value && !ids.has(t.id)) {
+              const r = sheetPos(t.id);
+              bottom = Math.max(bottom, r.y + (r.h || 150) + 54);
+            }
+          dy = bottom - origin.y;
+          dx = -origin.x;
+        }
+        for (const id of ids) {
+          const o = sheetPos(id);
+          if (!isBlock(id) && !ids.has(o.board ?? parent(id))) o.board = target;
+          o.layer = layer.value;
+          o.x += dx;
+          o.y += dy;
+          if (o.jump === o.layer) delete o.jump;
+        }
+        if (target) blockLayout(target).fold = false;
+        $("moveBox").close();
+        const next = layer.value;
+        change();
+        switchSheet(next, [...selection][0]);
+        fit();
+      };
+      $("moveBox").showModal();
+    }
+    $("organize").onclick = organize;
     function graph() {
+      const flat = activeMode === "sheet";
+
       $("trail").hidden = activeMode !== "level";
       $("layoutMode").querySelector("optgroup").label =
-        activeMode === "level" ? "仅重排本层" : "重排整个工程";
+        flat || activeMode === "level" ? "仅重排本层" : "重排整个工程";
       $("quickTip").textContent =
         activeMode === "level"
           ? "双击板块进入下一层。拖圆点连接同类节点，实线为直接关系，虚线汇总下级依赖。"
           : "按住 Shift 框选，拖动文件右侧圆点建立依赖。";
+      if (flat)
+        $("quickTip").textContent =
+          "按 Shift 框选格子，点「组织」移动到其他层或板块。双击带 ↗ 的对象跳转。";
       if (activeMode === "level") return levelGraph();
 
-      const rects = shapes(),
+      const rects = flat ? sheetRects() : shapes(),
         map = new Map(all().map((a) => [a.id, a]));
       const overviewColumns = Math.ceil(
         Math.sqrt(p.blocks.filter((b) => !parent(b.id)).length),
@@ -2144,7 +3050,8 @@
         const id = a.id,
           l = p.layout[id],
           fold = overview || (l?.fold && activeMode !== "local");
-        if (hidden.has(parent(id))) {
+        if (flat && !rects[id]) continue;
+        if (!flat && hidden.has(parent(id))) {
           hidden.add(id);
           continue;
         }
@@ -2202,6 +3109,7 @@
             id +
             "　" +
             esc(a.name) +
+            (flat && p.layout[id]?.canvas?.jump ? " ↗" : "") +
             "</strong><small>" +
             esc(a.description || "") +
             '</small><button title="添加一个或多个文件" data-op="add">＋</button></div>' +
@@ -2212,7 +3120,9 @@
       for (const a of p.cells) {
         const id = a.id;
         if (
-          hidden.has(parent(id)) ||
+          (flat
+            ? !rects[id] || hidden.has(boardOf(id))
+            : hidden.has(parent(id))) ||
           (scope && activeMode === "block" && !id.startsWith(scope)) ||
           (scope && activeMode === "local" && !wanted.has(id))
         )
@@ -2228,17 +3138,19 @@
             "px;top:" +
             r.y +
             'px"><span>' +
-            esc(map.get(parent(id))?.name) +
+            esc(map.get(flat ? boardOf(id) : parent(id))?.name) +
             "</span><code>" +
             id +
             "</code><strong>" +
             esc(a.name) +
+            (flat && p.layout[id]?.canvas?.jump ? " ↗" : "") +
             "</strong><small>" +
-            esc(a.file || "待填写文件路径") +
+            esc(a.file || a.requirements || "待填写文件路径") +
             '</small><i class="port" title="拖到另一个文件，添加依赖"></i></button>',
         );
       }
       function endpoint(id) {
+        if (flat && !frames[id]) return "";
         while (id && !frames[id]) id = parent(id);
         return id;
       }
@@ -2318,6 +3230,11 @@
             connections.length +
             " 连线";
       $("emptyCanvas").hidden = !!visible.length;
+      if (flat) {
+        $("emptyMessage").textContent = "本层为空，可先建板块或直接生成格子";
+        $("emptyAction").textContent = "批量创建";
+        return;
+      }
       $("emptyMessage").textContent = p.blocks.length
         ? "此视图暂无文件"
         : "先添加一个板块";
@@ -2435,7 +3352,7 @@
     }
     let loadTicket = 0;
     function freeze(value) {
-      for (const tag of ["main", "header", "#bar", "#tools"])
+      for (const tag of ["main", "header", "#bar", "#tools", "#sheetbar"])
         document.querySelector(tag).inert = value;
     }
     async function load(id, force = false) {
@@ -2834,15 +3751,23 @@
       multi = false,
       info = false,
       value = "",
+      optionalName = false,
     ) {
       if (!checkDraft()) return;
+      $("oneTarget").hidden = true;
+      $("seed").hidden = title !== "新建工程";
+      for (const input of $("seed").querySelectorAll("input")) {
+        input.disabled = $("seed").hidden;
+        input.value = input.defaultValue;
+      }
       $("makeTitle").textContent = title;
       $("makeLabel").textContent = label;
       const input = $(multi ? "batchInput" : "titleInput");
       for (const id of ["titleInput", "batchInput"]) {
         $(id).hidden = $(id) !== input;
-        $(id).required = $(id) === input;
+        $(id).required = !optionalName && $(id) === input;
       }
+      input.placeholder = optionalName ? "可留空，自动使用编码" : "输入名称";
       input.value = value;
       $("moreInfo").hidden = !info;
       $("makeInfo").value = "";
@@ -2850,7 +3775,7 @@
       $("makeSubmit").textContent = value ? "确定" : "创建";
       $("make").onsubmit = async (e) => {
         e.preventDefault();
-        if (!input.value.trim()) return;
+        if (!optionalName && !input.value.trim()) return;
         $("makeSubmit").disabled = true;
         try {
           await apply(input.value.trim(), $("makeInfo").value.trim());
@@ -2905,7 +3830,56 @@
         (name, description) => {
           loadTicket++;
           busy = false;
-          p = { name, description, blocks: [], cells: [], layout: {} };
+          const l = +$("seedCount").value,
+            b = +$("seedBoards").value,
+            n = +$("seedItems").value,
+            names = $("seedNames")
+              .value.trim()
+              .split(/[,，、]/)
+              .map((x) => x.trim())
+              .filter(Boolean);
+          if (
+            !l ||
+            names.length > l ||
+            new Set(
+              Array.from(
+                { length: l },
+                (_, i) => names[i] || "第 " + (i + 1) + " 层",
+              ),
+            ).size !== l
+          )
+            throw Error("请检查层数及名称，层名不可重复");
+          if (l * b > 2000 || l * (b || 1) * n > 5000)
+            throw Error("本次最多创建 2000 个板块、5000 格");
+          const old = p;
+          $("batchForm").reset();
+          p = {
+            name,
+            description,
+            blocks: [],
+            cells: [],
+            layout: {},
+            canvasLayers: Array.from({ length: l }, (_, i) => ({
+              id: "s" + (i + 1),
+              name: names[i] || "第 " + (i + 1) + " 层",
+            })),
+          };
+          sheet = "s1";
+          batchBoard = "";
+          try {
+            if (b || n)
+              spawnBatch({
+                l,
+                b: b * l,
+                n,
+                sizes: Array(l * (b || 1)).fill(n),
+                counts: Array(l).fill(b || 1),
+                columns: 0,
+              });
+          } catch (e) {
+            p = old;
+            throw e;
+          }
           sel = key = "";
           conflict = false;
           $("projects").selectedIndex = -1;
@@ -3025,6 +3999,8 @@
     };
     $("add").onclick = () => p && add("");
     function draw() {
+      if (!sheets().some((s) => s.id === sheet)) sheet = sheets()[0].id;
+      tabs();
       draftNotice();
       if (!key && p) {
         let option = Array.from($("projects").options).find(
@@ -3039,7 +4015,13 @@
       }
       $("tree").innerHTML = [
         { id: "", name: p.name },
-        ...all().sort((a, b) => a.id.localeCompare(b.id)),
+        ...all()
+          .filter(
+            (t) =>
+              activeMode !== "sheet" ||
+              (!t.freePool && layerOf(t.id) === sheet),
+          )
+          .sort((a, b) => a.id.localeCompare(b.id)),
       ]
         .map(
           (a) =>
@@ -3217,6 +4199,10 @@
         input.id = id;
         input.placeholder = f.description;
         input.value = structured ? json(data[k]) : (data[k] ?? "");
+        if (k === "name" && data.id) {
+          input.placeholder = "可留空，默认使用 " + data.id;
+          if (data[k] === data.id) input.value = "";
+        }
         input.oninput = () => {
           let value = input.value;
           if (structured) {
@@ -3232,7 +4218,8 @@
             }
           }
           ensureParent();
-          data[k] = value;
+          data[k] =
+            k === "name" && data.id && !String(value).trim() ? data.id : value;
           change();
           if ($("readyStatus"))
             $("readyStatus").textContent = readinessLabel(a);
@@ -3522,6 +4509,7 @@
         info.textContent = readinessLabel(a);
         panel.append(info);
       }
+      if (sel && activeMode === "sheet") sheetTools(a);
       if (sel) designPanel(a);
       fieldsPanel(a, ownerFor(sel));
       function btn(s, fn, cls = "") {
@@ -3683,6 +4671,8 @@
           }
           for (const r of p.constraints || [])
             r.targets = r.targets.map(replace);
+          for (const pos of Object.values(p.layout))
+            if (pos.canvas?.board) pos.canvas.board = replace(pos.canvas.board);
           for (const t of all()) t.id = replace(t.id);
           for (const b of p.blocks)
             if (b.relations)
@@ -3703,14 +4693,19 @@
           change();
           choose(id);
         };
-        panel.append(move);
+        if (activeMode !== "sheet") panel.append(move);
       }
       if (sel) {
         panel.append(document.createElement("hr"));
         btn(
           "删除" + sel,
           () => {
-            if (all().some((t) => parent(t.id) === sel))
+            if (
+              all().some(
+                (t) =>
+                  parent(t.id) === sel || p.layout[t.id]?.canvas?.board === sel,
+              )
+            )
               return alert("请先清空板块");
             if (p.constraints?.some((r) => r.targets.includes(sel)))
               return alert("请先修改引用该编码的约束");
@@ -3727,7 +4722,7 @@
             for (const b of p.blocks) if (b.relations) delete b.relations[sel];
             delete p.layout[sel];
             change();
-            choose(parent(sel));
+            choose(activeMode === "sheet" ? "" : parent(sel));
           },
           "danger",
         );
@@ -3755,6 +4750,7 @@
       zoom(e.deltaY > 0 ? 0.9 : 1.1, e.clientX - r.left, e.clientY - r.top);
     };
     function add(prefix = "", isCell = false, point = null) {
+      if (activeMode === "sheet" && isCell) return batch(prefix);
       if (!p || !checkDraft()) return;
       const ids = new Set(all().map((a) => a.id));
       let i = 0;
@@ -3777,7 +4773,7 @@
           : prefix
             ? "添加子板块到 " + prefix
             : "添加一级板块",
-        isCell ? "每行一个文件名称，自动分配编码" : "板块名称",
+        isCell ? "每行一个文件名称，留空创建一个格子" : "板块名称（可选）",
         (name, description) => {
           const names = isCell
             ? name
@@ -3785,7 +4781,15 @@
                 .map((t) => t.trim())
                 .filter(Boolean)
             : [name];
-          const created = names.map((name) => ({ name, id: next() }));
+          const allocate =
+            activeMode === "sheet" && !prefix && !isCell
+              ? boardAllocator(ids)
+              : next;
+          if (!names.length) names.push("");
+          const created = names.map((name) => {
+            const id = allocate();
+            return { name: name || id, id };
+          });
           const occupied = p.cells.map((a) => cellBox(p.layout[a.id])),
             frame = shapes()[prefix];
           if (prefix)
@@ -3831,7 +4835,13 @@
             if (isCell) p.cells.push(t);
             else p.blocks.push({ ...t, description });
           }
-          if (activeMode === "level") {
+          if (activeMode === "sheet") {
+            sheetData();
+            place(
+              created.map((t) => ({ k: t.id, items: [] })),
+              sheet,
+            );
+          } else if (activeMode === "level") {
             scope = prefix;
             for (const t of created) delete p.layout[t.id].level;
           } else if (activeMode !== "all")
@@ -3843,10 +4853,14 @@
         },
         isCell,
         !isCell,
+        "",
+        true,
       );
     }
     function choose(id) {
       if (!checkDraft()) return;
+      if (activeMode === "sheet" && id && find(id) && layerOf(id) !== sheet)
+        sheet = layerOf(id);
       if (scope && !find(scope)) {
         scope = "";
         if (activeMode !== "level") activeMode = $("viewMode").value = "all";
@@ -3912,12 +4926,15 @@
     }
     $("treeSearch").oninput = filterTree;
     $("emptyAction").onclick = () =>
-      activeMode === "level"
-        ? add(scope)
-        : p.blocks.length
-          ? setMode("all")
-          : add();
+      activeMode === "sheet"
+        ? batch()
+        : activeMode === "level"
+          ? add(scope)
+          : p.blocks.length
+            ? setMode("all")
+            : add();
     function setMode(name) {
+      if (name === "sheet") return switchSheet(sel ? layerOf(sel) : sheet, sel);
       if (name === "level") return enter(parent(sel), sel);
       scope =
         name === "block"
@@ -3926,7 +4943,7 @@
             ? sel || p.cells[0]?.id || ""
             : "";
       activeMode = $("viewMode").value = name;
-      graph();
+      draw();
       fit();
     }
     $("viewMode").onchange = (e) => setMode(e.target.value);
@@ -3949,6 +4966,26 @@
       const mode = e.target.value;
       e.target.value = "";
       if (!mode) return;
+      if (
+        activeMode === "sheet" &&
+        ["grid", "column", "row", "dependency"].includes(mode)
+      ) {
+        const groups = new Map(
+          p.blocks
+            .filter((t) => !t.freePool && layerOf(t.id) === sheet)
+            .map((t) => [t.id, { k: t.id, items: [] }]),
+        );
+        for (const t of p.cells.filter((t) => layerOf(t.id) === sheet)) {
+          const k = boardOf(t.id);
+          if (!groups.has(k)) groups.set(k, { k, items: [] });
+          groups.get(k).items.push(t);
+        }
+        place([...groups.values()], sheet, mode, 34, 0, true);
+        change();
+        graph();
+        fit();
+        return;
+      }
       if (
         activeMode === "level" &&
         ["grid", "row", "column", "dependency"].includes(mode)
@@ -3980,7 +5017,13 @@
       if (["left", "top", "spreadX", "spreadY"].includes(mode)) {
         const points = [...selection]
           .filter((id) => (activeMode === "level" ? frames[id] : !isBlock(id)))
-          .map((id) => (activeMode === "level" ? layerPos(id) : p.layout[id]));
+          .map((id) =>
+            activeMode === "sheet"
+              ? sheetPos(id)
+              : activeMode === "level"
+                ? layerPos(id)
+                : p.layout[id],
+          );
         if (points.length < 2) return message("请先多选文件", true);
         const axis = mode === "left" || mode === "spreadX" ? "x" : "y";
         points.sort((a, b) => a[axis] - b[axis]);
@@ -4062,6 +5105,19 @@
       menu(id || "画布操作", options);
     }
     canvas.oncontextmenu = (e) => {
+      if (activeMode === "sheet") {
+        if (e.target.closest("#trail,footer")) return;
+        e.preventDefault();
+        const id =
+          e.target.closest("[data-id]")?.dataset.id || atPoint(point(e));
+        if (id) choose(id);
+        const k = id && (isBlock(id) ? id : boardOf(id));
+        return menu("自由层级", [
+          ["＋ 新建板块", () => add()],
+          ["批量创建", () => batch(k || "")],
+          ["组织与移动", organize],
+        ]);
+      }
       if (activeMode !== "level") return popup(e);
       e.preventDefault();
       const id = e.target.closest("[data-id]")?.dataset.id;
@@ -4092,6 +5148,19 @@
       const item = e.target.closest("[data-id]"),
         id = item?.dataset.id,
         op = e.target.dataset.op;
+      if (
+        activeMode === "sheet" &&
+        id &&
+        p.layout[id]?.canvas?.jump &&
+        !op &&
+        !e.target.closest(".port,.corner")
+      ) {
+        if (lastPress.id === id && performance.now() - lastPress.time < 370) {
+          lastPress = {};
+          return switchSheet(p.layout[id].canvas.jump);
+        }
+        lastPress = { id, time: performance.now() };
+      }
       if (op === "enter") return enter(id);
       if (op === "inspect") {
         main.classList.remove("rightOff");
@@ -4127,7 +5196,7 @@
           return enter(id);
         }
         lastPress = { id, time: performance.now(), x: e.clientX, y: e.clientY };
-      } else lastPress = {};
+      } else if (activeMode !== "sheet") lastPress = {};
       if (op === "add") {
         add(id, true);
         return;
@@ -4182,12 +5251,19 @@
       } else if (!selection.has(id) || selection.size === 1) choose(id);
       const ids = new Set(selection);
       for (const k of selection)
-        if (activeMode !== "level" && isBlock(k))
+        if (activeMode === "sheet" && isBlock(k)) {
+          for (const t of p.cells)
+            if (boardOf(t.id) === k && layerOf(t.id) === sheet) ids.add(t.id);
+        } else if (activeMode !== "level" && isBlock(k))
           for (const t of all()) if (t.id.startsWith(k)) ids.add(t.id);
       drag.kind = "move";
       drag.orig = [...ids].map((k) => [
         k,
-        activeMode === "level" ? { ...frames[k] } : p.layout[k] || frames[k],
+        activeMode === "sheet"
+          ? { ...sheetPos(k) }
+          : activeMode === "level"
+            ? { ...frames[k] }
+            : p.layout[k] || frames[k],
       ]);
     };
     canvas.onpointermove = (e) => {
@@ -4216,8 +5292,16 @@
         case "move":
           for (const [k, o] of drag.orig) {
             const q = $("snap").checked ? 10 : 1;
-            const holder = activeMode === "level" ? blockLayout(k) : p.layout;
-            holder[activeMode === "level" ? "level" : k] = {
+            const holder = ["level", "sheet"].includes(activeMode)
+              ? blockLayout(k)
+              : p.layout;
+            holder[
+              activeMode === "sheet"
+                ? "canvas"
+                : activeMode === "level"
+                  ? "level"
+                  : k
+            ] = {
               ...o,
               x: q * Math.round((o.x + dx / z) / q),
               y: q * Math.round((o.y + dy / z) / q),
@@ -4227,7 +5311,11 @@
           break;
         case "size": {
           const a =
-            activeMode === "level" ? layerPos(drag.id) : blockLayout(drag.id);
+            activeMode === "sheet"
+              ? sheetPos(drag.id)
+              : activeMode === "level"
+                ? layerPos(drag.id)
+                : blockLayout(drag.id);
           a.w = Math.max(270, drag.rect.w + dx / z);
           a.h = Math.max(130, drag.rect.h + dy / z);
           graph();
@@ -4353,6 +5441,23 @@
       return !invalid;
     }
     function verify(q) {
+      if (q.canvasLayers !== undefined)
+        ensure(
+          Array.isArray(q.canvasLayers) &&
+            q.canvasLayers.length &&
+            q.canvasLayers.every(
+              (s) =>
+                s &&
+                typeof s.id === "string" &&
+                s.id &&
+                typeof s.name === "string" &&
+                s.name.trim(),
+            ) &&
+            new Set(q.canvasLayers.map((s) => s.id)).size ===
+              q.canvasLayers.length,
+          "层级数据无效",
+        );
+
       const ids = new Set(),
         rules = new Set();
       ensure(typeof q.name === "string" && q.name.trim(), "请填写工程名称");
@@ -4431,6 +5536,17 @@
           "检查约束编号、目标和内容 " + r.id,
         );
         rules.add(r.id);
+      }
+      for (const [k, v] of Object.entries(q.layout)) {
+        if (v?.canvas !== undefined)
+          ensure(
+            v.canvas &&
+              Number.isFinite(v.canvas.x) &&
+              Number.isFinite(v.canvas.y) &&
+              typeof v.canvas.layer === "string" &&
+              (!v.canvas.board || isBlock(v.canvas.board)),
+            "层级布局错误 " + k,
+          );
       }
       for (const [k, v] of Object.entries(q.layout))
         ensure(
