@@ -118,6 +118,9 @@ func runAs(op string, a M, actor string) any {
 	lock.Lock()
 	defer lock.Unlock()
 	id := str(a["project"])
+	if op == "add_by_code" || op == "move_by_code" || op == "delete_by_code" {
+		return editStructure(op, id, a, actor)
+	}
 	if op == "health_check" {
 		return projectHealth(id)
 	}
@@ -221,7 +224,8 @@ func save(id string, p M, actor string) M {
 	}
 	return M{"warnings": warnings(p), "project": id, "revision": fmt.Sprintf("%x", sha256.Sum256(b))}
 }
-func mcp(q M, actor string) any {
+func mcp(q M, actor string) any { return scopedMCP(q, actor, "") }
+func scopedMCP(q M, actor, scope string) any {
 	switch q["method"] {
 	case "initialize":
 		return M{"protocolVersion": "2025-03-26", "capabilities": M{"tools": M{}}, "serverInfo": M{"name": "WEX-Grid", "version": version}}
@@ -250,7 +254,7 @@ func mcp(q M, actor string) any {
 	case "tools/call":
 		p := obj(q["params"])
 		a, _ := p["arguments"].(M)
-		b, _ := json.Marshal(runAs(str(p["name"]), a, actor))
+		b, _ := json.Marshal(scopedRun(str(p["name"]), a, actor, scope))
 		return M{"content": []M{{"type": "text", "text": string(b)}}}
 	}
 	panic("未知方法")
@@ -267,6 +271,9 @@ func dispatch(w http.ResponseWriter, r *http.Request, external, readOnly bool) {
 	dispatchAs(w, r, external, readOnly, "本机 API")
 }
 func dispatchAs(w http.ResponseWriter, r *http.Request, external, readOnly bool, actor string) {
+	dispatchScoped(w, r, external, readOnly, actor, "")
+}
+func dispatchScoped(w http.ResponseWriter, r *http.Request, external, readOnly bool, actor, scope string) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Frame-Options", "DENY")
 	if r.URL.Path == "/" {
@@ -321,7 +328,7 @@ func dispatchAs(w http.ResponseWriter, r *http.Request, external, readOnly bool,
 			w.WriteHeader(202)
 			return
 		}
-		result := mcp(q, actor)
+		result := scopedMCP(q, actor, scope)
 		if q["method"] == "tools/call" {
 			params := obj(q["params"])
 			args, _ := params["arguments"].(M)
@@ -357,7 +364,11 @@ func dispatchAs(w http.ResponseWriter, r *http.Request, external, readOnly bool,
 		enc.Encode(M{"error": "此设备只有读取权限"})
 		return
 	}
-	result := runAs(op, q, actor)
+	if !projectAllowed(op, q, scope) {
+		http.Error(w, `{"error":"密钥未授权此工程"}`, 403)
+		return
+	}
+	result := scopedRun(op, q, actor, scope)
 	recordCall(r, "HTTP", op, q, external)
 	enc.Encode(result)
 }
@@ -401,4 +412,31 @@ func main() {
 	if e := server.Serve(ln); !errors.Is(e, net.ErrClosed) {
 		panic(e)
 	}
+}
+
+func projectAllowed(op string, q M, scope string) bool {
+	if scope == "" {
+		return true
+	}
+	switch op {
+	case "list_projects", "project_index", "list_fields", "get_field_definition":
+		return true
+	}
+	return str(q["project"]) == scope
+}
+func scopedRun(op string, q M, actor, scope string) any {
+	check(projectAllowed(op, q, scope), "密钥未授权此工程")
+	if scope != "" && (op == "list_projects" || op == "project_index") {
+		out := []M{}
+		for _, item := range runAs("project_index", M{}, actor).([]M) {
+			if item["project"] == scope {
+				if op == "list_projects" {
+					delete(item, "revision")
+				}
+				out = append(out, item)
+			}
+		}
+		return out
+	}
+	return runAs(op, q, actor)
 }

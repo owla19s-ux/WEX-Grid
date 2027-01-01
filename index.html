@@ -1623,10 +1623,12 @@
         </button>
       </section>
       <hr />
+      <p>可限定单个工程，默认只读。关闭面板不影响连接，退出后台后密钥失效。</p>
       <p>
-        每份授权覆盖所有工程，默认只读。关闭面板不影响连接，退出后台后密钥失效。
-      </p>
-      <p>
+        <label
+          >工程范围
+          <select id="grantProject"></select
+        ></label>
         <label
           >授权方式
           <select id="authScope">
@@ -1774,8 +1776,20 @@
         选择目录
       </button>
     </section>
+    <label>备份目录</label>
+    <section>
+      <input style="flex: 1" id="backupDir" /><button
+        class="picker"
+        onclick="directoryAction('pick', 'backupDir')"
+      >
+        选择目录
+      </button>
+    </section>
+    <button class="picker" onclick="directoryAction('open', 'backups')">
+      打开备份目录
+    </button>
     <p>
-      三个目录不能相同或互相包含。切换目录前请保存工程。新设置在下次启动生效。
+      四个目录不能相同或互相包含。切换目录前请保存工程。新设置在下次启动生效。
     </p>
     <button class="primary" onclick="directoryAction('save')">保存设置</button>
     <pre
@@ -5286,6 +5300,7 @@
           action,
           projects: $("projectDir").value,
           exports: $("outputDir").value,
+          backups: $("backupDir").value,
         });
         if (action === "pick") {
           if (r.path) $(field).value = r.path;
@@ -5294,6 +5309,7 @@
         $("installDir").value = r.install;
         $("projectDir").value = r.next.projects;
         $("outputDir").value = r.next.exports;
+        $("backupDir").value = r.next.backups;
         for (const b of document.querySelectorAll(".picker"))
           b.hidden = !r.picker;
         $("dirMessage").textContent =
@@ -5301,7 +5317,10 @@
           r.active.projects +
           "\n当前输出目录：" +
           r.active.exports +
-          (r.next.projects !== r.active.projects ||
+          "\n当前备份目录：" +
+          r.active.backups +
+          (r.next.backups !== r.active.backups ||
+          r.next.projects !== r.active.projects ||
           r.next.exports !== r.active.exports
             ? "\n已保存设置。停止并重启服务后生效，已有文件不会移动。"
             : "");
@@ -6356,6 +6375,45 @@
         ].join("\n");
         body.style.whiteSpace = "pre-line";
         d.append(title, body);
+        if (desktop)
+          d.ontoggle = () => {
+            if (!d.open || d.childElementCount > 2) return;
+            const panel = document.createElement("div");
+            const selects = directory.scenarios.map((s, i) => {
+              const l = document.createElement("label"),
+                el = document.createElement("select");
+              l.textContent = s;
+              for (const m of "●△—") el.add(new Option(m, m));
+              el.value = f.modes[i];
+              l.append(el);
+              panel.append(l);
+              return el;
+            });
+            for (const reset of [false, true]) {
+              const b = document.createElement("button");
+              b.textContent = reset ? "恢复此字段默认值" : "保存到全部工程";
+              b.onclick = async () => {
+                if (!checkDraft()) return;
+                panel.inert = true;
+                try {
+                  const result = await api("field_modes", {
+                    id: f.id,
+                    modes: selects.map((e) => e.value).join(""),
+                    reset,
+                  });
+                  f.modes = result.modes;
+                  if (p) detail();
+                  browse();
+                } catch (err) {
+                  alert(err.message);
+                } finally {
+                  panel.inert = false;
+                }
+              };
+              panel.append(b);
+            }
+            d.append(panel);
+          };
         $("rows").append(d);
       }
     }
@@ -8134,6 +8192,7 @@
           ip,
           write,
           scope: $("authScope").value,
+          project: $("grantProject").value,
           relay: $("relayClient").checked,
           name: $("grantName").value.trim(),
           proxy: $("proxyOrigin").value.trim().replace(/\/$/, ""),
@@ -8179,6 +8238,8 @@
             title +
             " · " +
             (g.write ? "读写" : "只读") +
+            " · " +
+            (g.project || "全部工程") +
             (g.proxy ? " · " + g.proxy : g.relay ? " · AI 中转" : "");
           const rotate = document.createElement("button");
           rotate.textContent = "换密钥";
@@ -8211,10 +8272,26 @@
     $("remoteButton").onclick = async () => {
       restoreRelay();
       remoteBox.showModal();
+      const sel = $("grantProject");
+      sel.replaceChildren();
+      try {
+        const list = await api("project_index");
+        sel.add(new Option("全部工程（读写可新建）", ""));
+        for (const a of list)
+          sel.add(
+            new Option((a.name || "未命名") + " · " + a.project, a.project),
+          );
+        if (key) sel.value = key;
+      } catch (e) {
+        $("remoteInfo").textContent = e.message;
+        return;
+      }
       await remoteAction("status");
       if (remoteBox.open) await remoteAction("scan");
     };
     $("grant").onclick = () => {
+      if (!$("grantProject").selectedOptions.length)
+        return alert("请先选择工程范围");
       const named = $("authScope").value === "key",
         ip = named ? "" : $("peer").value,
         target = named ? $("grantName").value.trim() : ip,
@@ -8229,7 +8306,8 @@
           "授权 " +
             target +
             (write ? " 读写" : " 读取") +
-            "所有工程？" +
+            $("grantProject").selectedOptions[0].text +
+            "？" +
             (named
               ? "持有密钥即可访问，不限制设备。"
               : "该设备的旧密钥将失效。") +
@@ -8435,6 +8513,16 @@
       };
       mergeFiles([draft], true);
     };
+    if (!offline)
+      api("list_fields")
+        .then((r) => {
+          if (!Array.isArray(r?.fields)) return;
+          const modes = new Map(r.fields.map((f) => [f.id, f.modes]));
+          for (const f of directory.fields)
+            if (modes.has(f.id)) f.modes = modes.get(f.id);
+          if (p && checkDraft()) detail();
+        })
+        .catch((e) => alert("读取场景设置失败 " + e.message));
     showHome();
     if (desktop) document.documentElement.dataset.boot = "ok";
     if (document.documentElement.hasAttribute("data-preview")) {

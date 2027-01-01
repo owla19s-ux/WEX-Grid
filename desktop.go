@@ -79,6 +79,8 @@ func (a *localAI) reply(req nativeRequest) (res M) {
 	switch req.Action {
 	case "folders", "write_export":
 		res["result"] = localFiles(req.Action, q)
+	case "field_modes":
+		res["result"] = setMode(q)
 	case "inspect_draft":
 		res["result"] = inspectProject(obj(q["data"]))
 	case "history":

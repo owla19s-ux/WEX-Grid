@@ -13,6 +13,7 @@ with sync_playwright() as pw:
         window.historyRemote=[];
         let grants={};
         api=async(op,a)=>{
+          if(op==='project_index')return [{project:'p123',name:'Demo'}];
           if(op!=='remote')return [];
           historyRemote.push(a);
           if(a.action==='grant')grants['key:'+a.name]={write:a.write};
@@ -22,10 +23,12 @@ with sync_playwright() as pw:
     }""")
     t.click('#homeRemote')
     t.fill('#grantName','Muse')
+    t.select_option('#grantProject','p123')
     t.check('#relayClient')
     t.check('#autoTail')
     t.click('#grant')
     t.wait_for_selector('#secret')
+    assert t.evaluate("historyRemote.find(x=>x.action==='grant').project")=='p123'
     assert t.input_value('#secret')=='grant'
     assert t.evaluate("historyRemote.find(x=>x.action==='grant').port")=='auto'
     assert t.locator('#remoteBox').evaluate('el=>el.scrollWidth<=el.clientWidth+1')

@@ -10,11 +10,12 @@ import (
 )
 
 type folders struct {
+	Backups  string `json:"backups"`
 	Projects string `json:"projects"`
 	Exports  string `json:"exports"`
 }
 
-var paths = folders{"Projects", "Exports"}
+var paths = folders{"", "Projects", "Exports"}
 var install string
 
 const configFile = "wex-folders.json"
@@ -35,9 +36,13 @@ func prepare(d folders) folders {
 	d.Projects = resolveDir(d.Projects)
 	d.Exports = resolveDir(d.Exports)
 	all := []string{install, d.Projects, d.Exports}
+	if d.Backups != "" {
+		d.Backups = resolveDir(d.Backups)
+		all = append(all, d.Backups)
+	}
 	for i, x := range all {
 		for _, y := range all[:i] {
-			check(!inside(x, y) && !inside(y, x), "安装、工程及输出目录不能相同或互相包含")
+			check(!inside(x, y) && !inside(y, x), "安装、工程、备份及输出目录不能相同或互相包含")
 		}
 	}
 	return d
@@ -49,7 +54,7 @@ func initPaths() {
 	home, err := os.UserHomeDir()
 	check(err == nil, "无法读取用户目录")
 	base := filepath.Join(home, "WEX-Grid-Data")
-	paths = folders{filepath.Join(base, "Projects"), filepath.Join(base, "Exports")}
+	paths = folders{filepath.Join(base, "Backups"), filepath.Join(base, "Projects"), filepath.Join(base, "Exports")}
 	configured := false
 	if b, err := os.ReadFile(configFile); err == nil {
 		configured = true
@@ -60,6 +65,7 @@ func initPaths() {
 	_, err = os.Stat(paths.Projects)
 	fresh := os.IsNotExist(err)
 	paths = prepare(paths)
+	loadModes()
 	if fresh && !configured {
 		// Upgrade by copying only into a newly created directory. Never move originals.
 		copied := false
@@ -136,14 +142,18 @@ func localFiles(op string, q M) any {
 	lock.Lock()
 	defer lock.Unlock()
 	if q["action"] == "open" {
-		path := map[string]string{"install": install, "projects": paths.Projects, "exports": paths.Exports}[str(q["folder"])]
+		path := map[string]string{"install": install, "projects": paths.Projects, "backups": paths.Backups, "exports": paths.Exports}[str(q["folder"])]
 		check(path != "", "请选择已生效的目录")
 		openDirectory(path)
 		return M{"opened": true}
 	}
 	next := paths
 	if q["action"] == "save" {
-		next = prepare(folders{str(q["projects"]), str(q["exports"])})
+		if b, ok := q["backups"]; ok {
+			next.Backups = str(b)
+			check(next.Backups != "", "请填写备份目录")
+		}
+		next = prepare(folders{next.Backups, str(q["projects"]), str(q["exports"])})
 		b, _ := json.MarshalIndent(next, "", "  ")
 		f, e := os.CreateTemp(".", "folders-")
 		check(e == nil, "安装目录不可写")

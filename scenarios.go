@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
+	"os"
 	"slices"
 	"strings"
 )
@@ -20,7 +22,7 @@ var catalog struct {
 	Scenarios []string `json:"scenarios"`
 	Fields    []M      `json:"fields"`
 }
-var definitions []fieldDef
+var definitions, defaults []fieldDef
 
 func init() {
 	_, body, found := bytes.Cut(page, []byte(`<script type="application/json" id="catalog">`))
@@ -28,6 +30,7 @@ func init() {
 	check(found && json.Unmarshal(raw, &catalog) == nil, "字段目录无效")
 	data, _ := json.Marshal(catalog.Fields)
 	check(json.Unmarshal(data, &definitions) == nil, "字段定义无效")
+	defaults = slices.Clone(definitions)
 }
 
 type view struct {
@@ -207,4 +210,55 @@ func scenarioProps(props M) {
 	props["scenario"] = M{"type": "string", "description": strings.Join(catalog.Scenarios, "、") + "，省略可读取完整数据"}
 	props["include_optional"] = M{"type": "boolean"}
 	props["fields"] = M{"type": "array", "items": M{"type": "string"}}
+}
+
+const modePath = "wex-modes.json"
+
+func validMode(s string) bool {
+	return len([]rune(s)) == len(catalog.Scenarios) && strings.Trim(s, "●△—") == ""
+}
+func assignMode(i int, s string) {
+	definitions[i].Modes = s
+	f := maps.Clone(catalog.Fields[i])
+	f["modes"] = s
+	catalog.Fields[i] = f
+}
+func loadModes() {
+	b, _ := os.ReadFile(modePath)
+	var settings map[string]string
+	if json.Unmarshal(b, &settings) != nil {
+		return
+	}
+	for i, f := range defaults {
+		if s := settings[f.ID]; validMode(s) {
+			assignMode(i, s)
+		}
+	}
+}
+func setMode(q M) M {
+	lock.Lock()
+	defer lock.Unlock()
+	settings := map[string]string{}
+	idx := -1
+	for i, f := range definitions {
+		if f.ID == str(q["id"]) {
+			idx = i
+		} else if f.Modes != defaults[i].Modes {
+			settings[f.ID] = f.Modes
+		}
+	}
+	check(idx >= 0, "未知字段")
+	f := defaults[idx]
+	s := str(q["modes"])
+	if q["reset"] == true {
+		s = f.Modes
+	}
+	check(validMode(s), "场景配置无效")
+	if s != f.Modes {
+		settings[f.ID] = s
+	}
+	b, _ := json.Marshal(settings)
+	putFile(modePath, b)
+	assignMode(idx, s)
+	return M{"modes": s}
 }

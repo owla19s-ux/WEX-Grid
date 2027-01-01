@@ -33,10 +33,11 @@ type network struct {
 	Devices []device `json:"devices"`
 }
 type grant struct {
-	Write bool `json:"write"`
-	token string
-	Proxy string `json:"proxy,omitempty"`
-	Relay bool   `json:"relay,omitempty"`
+	Project string `json:"project,omitempty"`
+	Write   bool   `json:"write"`
+	token   string
+	Proxy   string `json:"proxy,omitempty"`
+	Relay   bool   `json:"relay,omitempty"`
 }
 type remoteAccess struct {
 	mu     sync.RWMutex
@@ -116,6 +117,15 @@ func (m *remoteAccess) manage(a M, lookup func() (network, error)) M {
 	case "scan":
 		result["network"] = n
 	case "grant":
+		scope := str(a["project"])
+		if _, ok := a["project"]; ok {
+			check(isText(a["project"]), "授权工程无效")
+		}
+		if scope != "" {
+			check(key.MatchString(scope), "授权工程无效")
+			info, err := os.Stat(projectFile(scope))
+			check(err == nil && info.Mode().IsRegular(), "授权工程不存在")
+		}
 		proxy := str(a["proxy"])
 		if proxy != "" {
 			u, e := url.Parse(proxy)
@@ -182,7 +192,7 @@ func (m *remoteAccess) manage(a M, lookup func() (network, error)) M {
 			}()
 		}
 		check(m.server.Addr == addr, "本机地址已变化，请先关闭远程访问再授权")
-		g := grant{Write: a["write"] == true, token: base64.RawURLEncoding.EncodeToString(raw[:]), Proxy: proxy, Relay: a["scope"] == "key" && a["relay"] == true && proxy == ""}
+		g := grant{Project: scope, Write: a["write"] == true, token: base64.RawURLEncoding.EncodeToString(raw[:]), Proxy: proxy, Relay: a["scope"] == "key" && a["relay"] == true && proxy == ""}
 		m.grants[ip] = g
 		result["token"] = g.token
 	case "rotate":
@@ -311,7 +321,7 @@ func (m *remoteAccess) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		mode += " · AI 中转"
 	}
 	m.note(ip, "认证通过 · "+identity+" · "+mode)
-	dispatchAs(w, r, true, !selected.Write, "远程 · "+identity)
+	dispatchScoped(w, r, true, !selected.Write, "远程 · "+identity, selected.Project)
 }
 func readable(op string) bool {
 	switch op {

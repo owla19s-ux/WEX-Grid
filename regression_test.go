@@ -109,8 +109,8 @@ func TestSeparateFolders(t *testing.T) {
 		t.Fatal(err)
 	}
 	next := filepath.Join(root, "workspace")
-	wantRejected(t, func() { prepare(folders{next, filepath.Join(next, "child")}) })
-	wantRejected(t, func() { prepare(folders{app, next}) })
+	wantRejected(t, func() { prepare(folders{"", next, filepath.Join(next, "child")}) })
+	wantRejected(t, func() { prepare(folders{"", app, next}) })
 	localFiles("folders", M{"action": "save", "projects": next, "exports": filepath.Join(root, "delivery")})
 	initPaths()
 	if paths.Projects != resolveDir(next) {

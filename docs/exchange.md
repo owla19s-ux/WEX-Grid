@@ -37,3 +37,12 @@ HTTP POST /api/工具名 和 MCP 使用相同参数。每项都要传 project（
 
 例如先调用 get_by_code 获取 AB002 的版本，再提交
 `{"project":"demo","code":"AB002","revision":"读取到的版本","changes":{"description":"检查凭证有效期"}}`（编码须在对应工程中存在）。版本不一致时重新读取并核对变更。局部写入以对象为单位，整份保存继续校验工程版本。默认仅监听本机，可选开启 [Tailscale 远程访问](tailscale.md)。未提供历史记录或源码执行功能。
+
+## 0.7.0 局部结构操作
+
+HTTP POST /api/工具名 与 MCP 使用相同参数。先用 project_revision 传 project 取得工程 revision。以下每次提交都带 project 和最新工程 revision，成功后使用返回的新 revision。与 update_by_code 的单编码版本分开使用。
+
+- add_by_code 的 items 为数组，例如 `[{"id":"Z"},{"id":"Z001","dependencies":[]}]`。默认名称取编码。整批通过校验才保存。
+- move_by_code 传 code 和 target，例如 Z 改为 Y，子编码 Z001 也会改为 Y001。同步结构化依赖、契约索引、板块关系、约束目标、画布跳转和布局。自由文本、源文件及路径不变。只调整位置时 target 与 code 相同，可附 position，例如 `{"x":100,"y":50}`。
+- delete_by_code 传 code，不级联删除。先处理下级和其他编码对它的引用。
+- 结构操作遵守板块锁，受限密钥仍须有该工程的写权限。冲突时重新读取再判断。

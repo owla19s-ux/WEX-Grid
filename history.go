@@ -13,10 +13,15 @@ import (
 	"time"
 )
 
-func archiveRoot() string { return filepath.Join(paths.Projects, ".wex-grid") }
+func archiveRoot() string {
+	if paths.Backups != "" {
+		return paths.Backups
+	}
+	return filepath.Join(paths.Projects, ".wex-grid", "Backups")
+}
 func archive(id string) string {
 	check(key.MatchString(id), "工程编号无效")
-	return filepath.Join(archiveRoot(), "Backups", id)
+	return filepath.Join(archiveRoot(), id)
 }
 func keepCount() int {
 	b, _ := os.ReadFile(filepath.Join(archiveRoot(), "keep"))
@@ -156,7 +161,7 @@ func history(q M) M {
 	lock.Lock()
 	defer lock.Unlock()
 	id, action := str(q["project"]), str(q["action"])
-	root := filepath.Join(archiveRoot(), "Backups")
+	root := archiveRoot()
 	if action == "retention" {
 		n, e := strconv.Atoi(fmt.Sprint(q["keep"]))
 		check(e == nil && n >= 2 && n <= 500, "每个工程保留 2–500 份")

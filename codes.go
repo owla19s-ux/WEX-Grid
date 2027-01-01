@@ -208,6 +208,10 @@ func byCode(op string, a M, actor string) any {
 }
 
 var codeTools = []struct{ name, desc, fields string }{
+	{"project_revision", "读取工程级 revision，新增、移动和删除前调用", ""},
+	{"add_by_code", "批量新增板块或文件，items 每项含 id、可选 name 及 position。传工程 revision", "revision items"},
+	{"move_by_code", "移动编码及下级并同步引用，target 为新编码，可附 position。仅移动位置时 target 填原编码。传工程 revision", "code revision target"},
+	{"delete_by_code", "删除单个无下级、未被引用的编码，传工程 revision", "code revision"},
 	{"health_check", "检查已保存工程的依赖、循环、孤立文件、路径和施工准备", ""},
 	{"get_design", "按编码读取完整设计、上级说明、适用约束、直接依赖和反向引用，板块含直属子项。只读设计，非施工指令", "code"},
 	{"get_by_code", "按编码读取单项和版本", "code"},
@@ -232,6 +236,10 @@ func schemas() []M {
 			props[k] = M{"type": "string"}
 		}
 		switch s.name {
+		case "add_by_code":
+			props["items"] = M{"type": "array", "items": M{"type": "object"}}
+		case "move_by_code":
+			props["position"] = M{"type": "object"}
 		case "get_by_code", "get_block", "export_task":
 			scenarioProps(props)
 		case "list_constraints":
