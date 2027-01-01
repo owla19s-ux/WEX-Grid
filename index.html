@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <meta name="viewport" content="width=device-width,initial-scale=1" /><meta
     charset="utf-8"
-  /><title>WEX Grid 0.4.0 · 工程设计</title>
+  /><title>WEX Grid 0.5.0 · 工程设计</title>
   <style>
     * {
       box-sizing: border-box;
@@ -1048,11 +1048,165 @@
         padding: 6px;
       }
     }
+    #angles,
+    #lens,
+    #lens label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    #angles {
+      background: #eff3f5;
+      border-radius: 9px;
+      padding: 3px;
+      gap: 1px;
+    }
+    #angles button {
+      border: 0;
+      background: transparent;
+      color: #405667;
+      padding: 5px 11px;
+    }
+    #angles .active {
+      background: #087e70;
+      color: white;
+      box-shadow: 0 2px 4px #0f534630;
+    }
+    #lens label {
+      margin: 0;
+      white-space: nowrap;
+      font-weight: 400;
+    }
+    #lens input {
+      accent-color: #087e70;
+      width: 72px;
+      padding: 0;
+    }
+    #lens {
+      gap: 10px;
+    }
+    #maskList label {
+      display: flex;
+      align-items: center;
+      padding: 10px;
+      gap: 12px;
+      margin: 0;
+      border-bottom: 1px solid #e5ebed;
+    }
+    #maskList {
+      max-height: 50vh;
+      overflow: auto;
+      margin: 8px 0 17px;
+    }
+    #maskList input {
+      width: 16px;
+      height: 16px;
+      accent-color: #087e70;
+    }
+    #mapKey {
+      position: absolute;
+      right: 10px;
+      bottom: 14px;
+      border: 1px solid #dce6e9;
+      border-radius: 8px;
+      background: #ffffffed;
+      display: flex;
+      gap: 12px;
+      padding: 7px 10px;
+      color: #415867;
+      font-size: 12px;
+      pointer-events: none;
+    }
+    #mapKey i {
+      display: inline-block;
+      width: 15px;
+      margin: 0 4px 3px 0;
+      border-top: 2px solid var(--lineColor);
+    }
+    #mapKey span:last-child i {
+      border-top-style: dashed;
+    }
+    #canvas.spatial {
+      background-color: #f2f6fa;
+    }
+    .spatial #hint {
+      top: 7px;
+      left: 9px;
+      font-size: 12px;
+      color: #415867;
+      background: #f2f6facc;
+    }
+    #world .volume {
+      cursor: pointer;
+      pointer-events: visiblePainted;
+      user-select: none;
+    }
+    #world .volume:hover .topface {
+      stroke: #009a86;
+      stroke-width: 3;
+    }
+    #world .routeHit {
+      cursor: pointer;
+      pointer-events: stroke;
+    }
+    #world .routeHit:hover {
+      stroke: #157f8244;
+    }
+    #world .planeTitle {
+      cursor: pointer;
+      pointer-events: all;
+    }
+    #world .volume text,
+    #world .planeTitle text {
+      pointer-events: none;
+    }
+    #canvas.editMap .volume {
+      cursor: move;
+    }
+    #crossDemo {
+      color: #066c62;
+      border-color: #99d4cb;
+      background: #eefbf8;
+    }
+    #traceInfo {
+      border-radius: 9px;
+      background: #f1f6f8;
+      padding: 10px;
+      margin: 10px 0;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    #traceInfo button {
+      max-width: 100%;
+      text-align: left;
+      white-space: normal;
+      word-break: break-word;
+      font-size: 12px;
+      margin: 4px 0 0;
+    }
+    @media (max-width: 1130px) {
+      #mapKey {
+        top: 35px;
+        bottom: auto;
+      }
+    }
+    @media (max-width: 760px) {
+      #mapKey {
+        display: none;
+      }
+      #angles button {
+        padding: 5px;
+      }
+      #lens input {
+        width: 55px;
+      }
+    }
   </style>
   <div id="home">
     <nav>
       <div class="wrap">
-        <b><i>⊞</i> WEX Grid 0.4.0</b><span>工程工作台</span
+        <b><i>⊞</i> WEX Grid 0.5.0</b><span>工程工作台</span
         ><small id="homeMode"></small
         ><button id="resume" hidden>继续编辑 →</button>
       </div>
@@ -1116,7 +1270,8 @@
         </button>
       </div>
       <section>
-        <button id="template">＋ 从个人终端示例开始</button>
+        <button id="crossDemo">跨层连线示例 ↗</button
+        ><button id="template">＋ 从个人终端示例开始</button>
         <h2>我的工程 <small id="total"></small></h2>
         <input
           type="search"
@@ -1219,7 +1374,7 @@
     <div id="choices"></div>
   </dialog>
   <header>
-    <button id="homeBtn" title="工程首页">▦ 工程首页 · 0.4.0</button>　<select
+    <button id="homeBtn" title="工程首页">▦ 工程首页 · 0.5.0</button>　<select
       id="projects"
     ></select
     ><button id="new">＋ 工程</button><span id="msg"></span
@@ -1490,9 +1645,22 @@
       <button class="primary">确认移动</button>
     </form>
   </dialog>
+  <dialog id="masks">
+    <section>
+      <b>显示哪些层</b><button onclick="$('masks').close()">取消</button>
+    </section>
+    <div id="maskList"></div>
+    <section>
+      <button id="showEvery">全选</button
+      ><button id="applyMask" class="primary">应用</button>
+    </section>
+  </dialog>
   <div id="tools">
     <button id="leftToggle" title="折叠工程结构">☰ 结构</button>
     <select id="viewMode" aria-label="视图">
+      <option value="atlas">跨层 · 平铺</option>
+      <option value="stack">跨层 · 堆叠</option>
+      <option value="iso">跨层 · 斜视</option>
       <option value="sheet">自由层级</option>
       <option value="level">按编码下钻</option>
       <option value="all">全部板块</option>
@@ -1500,6 +1668,41 @@
       <option value="block">当前板块</option>
       <option value="local">局部关联</option>
     </select>
+    <div id="angles" role="group" aria-label="跨层视图">
+      <button data-camera="atlas">平铺</button
+      ><button data-camera="stack">堆叠</button
+      ><button data-camera="iso">斜视</button>
+    </div>
+    <div id="lens" hidden>
+      <select id="trace" aria-label="跨层连线筛选">
+        <option value="all">全部连线</option>
+        <option value="cross">仅跨层</option>
+        <option value="near">仅选中关联</option>
+        <option value="up">上游依赖</option>
+        <option value="down">下游引用</option>
+        <option value="none">隐藏连线</option>
+      </select>
+      <button id="mask">可见层</button>
+      <label
+        >层间距<input
+          aria-label="层间距"
+          type="range"
+          min="28"
+          max="330"
+          value="84"
+          id="apart"
+      /></label>
+      <label id="depthLabel"
+        >厚度<input
+          aria-label="格子厚度"
+          type="range"
+          min="4"
+          max="46"
+          value="23"
+          id="depth"
+      /></label>
+      <button id="resetCamera">复位</button>
+    </div>
     <select id="lines" aria-label="连线">
       <option value="all">全部连线</option>
       <option value="focus">选中连线</option>
@@ -1543,6 +1746,11 @@
       <div hidden id="trail"></div>
       <div id="world"></div>
       <small id="hint"></small>
+      <div id="mapKey" hidden>
+        <span><i style="--lineColor: #007f77"></i>文件依赖</span
+        ><span><i style="--lineColor: #6553bf"></i>板块关联</span
+        ><span><i style="--lineColor: #ce641e"></i>层级跳转</span>
+      </div>
       <div id="marquee" hidden></div>
       <div id="emptyCanvas" hidden>
         <p id="emptyMessage"></p>
@@ -1810,6 +2018,7 @@
       historyButtons();
     }
     function restore(from, to) {
+      const camera = spatial() ? activeMode : null;
       if (!from.length || drag || busy || !checkDraft()) return;
       to.push(state());
       const prev = from.pop(),
@@ -1825,6 +2034,7 @@
         sheet = prev.sheet;
         activeMode = $("viewMode").value = "sheet";
       }
+      if (camera) activeMode = $("viewMode").value = camera;
       dirty = true;
       lastState = state();
       focusText = null;
@@ -1835,6 +2045,8 @@
     $("undo").onclick = () => restore(before, after);
     $("redo").onclick = () => restore(after, before);
     function resetUI() {
+      muted.clear();
+      $("trace").value = "all";
       sel = "";
       selection.clear();
       edge = null;
@@ -2006,6 +2218,14 @@
       return p.layout[id];
     }
     function navigate(id) {
+      if (spatial()) {
+        if (!checkDraft()) return;
+        if (id) muted.delete(layerOf(id));
+        choose(id);
+        if (id) center(id);
+        else fit();
+        return;
+      }
       if (activeMode === "sheet") {
         if (id && boardOf(id) && p.layout[boardOf(id)]?.fold) {
           blockLayout(boardOf(id)).fold = false;
@@ -2934,13 +3154,34 @@
         if (s.id !== sheet) list.add(new Option("跳转至 " + s.name, s.id));
       list.value = p.layout[a.id]?.canvas?.jump || "";
       go.hidden = !list.value;
+      const target = document.createElement("select");
+      target.setAttribute("aria-label", "跳转目标编码");
+      function fillTargets() {
+        target.hidden = !list.value;
+        target.replaceChildren(new Option("整层（不指定编码）", ""));
+        for (const t of all())
+          if (!t.freePool && layerOf(t.id) === list.value)
+            target.add(new Option(t.id + " " + t.name, t.id));
+        target.value = p.layout[a.id]?.canvas?.jumpCode || "";
+      }
+      target.onchange = () => {
+        const o = sheetPos(a.id);
+        if (target.value) o.jumpCode = target.value;
+        else delete o.jumpCode;
+        change();
+        graph();
+      };
+      row.append(target);
+      fillTargets();
       list.onchange = () => {
         sheetPos(a.id).jump = list.value;
+        delete sheetPos(a.id).jumpCode;
+        fillTargets();
         go.hidden = !list.value;
         change();
         graph();
       };
-      go.onclick = () => switchSheet(list.value);
+      go.onclick = () => switchSheet(list.value, target.value);
       panel.append(row);
     }
     function organize() {
@@ -2998,6 +3239,7 @@
           o.y += dy;
           if (o.jump === o.layer) delete o.jump;
         }
+        for (const t of all()) syncJump(t);
         if (target) blockLayout(target).fold = false;
         $("moveBox").close();
         const next = layer.value;
@@ -3008,7 +3250,811 @@
       $("moveBox").showModal();
     }
     $("organize").onclick = organize;
+    const cameras = ["atlas", "stack", "iso"],
+      spatial = () => cameras.includes(activeMode);
+    let muted = new Set(),
+      atlasBox,
+      mapEdges = [],
+      planSlots = new Map();
+    function viewControls() {
+      const on = spatial();
+      canvas.classList.toggle("spatial", on);
+      canvas.classList.toggle("editMap", activeMode === "atlas");
+      $("lens").hidden = $("mapKey").hidden = !on;
+      $("depthLabel").hidden = activeMode === "atlas";
+      for (const id of ["multi", "layoutMode", "lines"]) $(id).hidden = on;
+      $("snap").parentElement.hidden = on && activeMode !== "atlas";
+      for (const b of $("angles").children) {
+        b.classList.toggle("active", b.dataset.camera === activeMode);
+        b.setAttribute("aria-pressed", b.dataset.camera === activeMode);
+      }
+    }
+    for (const b of $("angles").children)
+      b.onclick = () => setMode(b.dataset.camera);
+    $("trace").onchange = () => {
+      graph();
+      if (sel) detail();
+    };
+    for (const k of ["apart", "depth"])
+      $(k).oninput = () => {
+        graph();
+        fit();
+      };
+    $("resetCamera").onclick = () => {
+      if (!checkDraft()) return;
+      muted.clear();
+      $("apart").value = 84;
+      $("depth").value = 23;
+      $("trace").value = "all";
+      choose("");
+      fit();
+    };
+    $("mask").onclick = () => {
+      if (!checkDraft()) return;
+      const list = $("maskList");
+      list.replaceChildren();
+      for (const [i, s] of sheets().entries()) {
+        const label = document.createElement("label"),
+          input = document.createElement("input");
+        input.type = "checkbox";
+        input.checked = !muted.has(s.id);
+        label.append(input, document.createTextNode(i + 1 + "　" + s.name));
+        list.append(label);
+      }
+      $("masks").showModal();
+    };
+    $("showEvery").onclick = () => {
+      for (const box of $("maskList").querySelectorAll("input"))
+        box.checked = true;
+    };
+    $("applyMask").onclick = () => {
+      const allBoxes = [...$("maskList").querySelectorAll("input")];
+      if (!allBoxes.some((q) => q.checked))
+        return alert("请保留至少一个可见层");
+      muted = new Set(
+        sheets()
+          .filter((s, i) => !allBoxes[i].checked)
+          .map((s) => s.id),
+      );
+      $("masks").close();
+      choose(sel && muted.has(layerOf(sel)) ? "" : sel);
+      fit();
+    };
+    function syncJump(a) {
+      const c = p.layout[a.id]?.canvas;
+      if (!c?.jumpCode) return;
+      const target = find(c.jumpCode);
+      if (!target) {
+        delete c.jumpCode;
+        delete c.jump;
+        return;
+      }
+      c.jump = layerOf(target.id);
+      if (c.jump === layerOf(a.id)) {
+        delete c.jump;
+        delete c.jumpCode;
+      }
+    }
+    function atlasDetails() {
+      const section = document.createElement("div");
+      section.id = "traceInfo";
+      const n = mapEdges.filter((e) => e.u === sel || e.v === sel);
+      section.textContent =
+        (sheets().find((s) => s.id === layerOf(sel))?.name || "") +
+        " · " +
+        n.length +
+        " 条可见关联";
+      for (const e of n) {
+        const to = e.u === sel ? e.v : e.u,
+          b = document.createElement("button");
+        b.textContent =
+          (e.u === sel ? "→ " : "← ") +
+          e.label +
+          " · " +
+          (find(to)?.name === to
+            ? to
+            : to + " " + (find(to)?.name || e.dest.name));
+        if (e.plane) b.textContent = "↗ 跳转层 · " + e.dest.name;
+        b.onclick = () => (e.plane ? switchSheet(e.dest.id) : navigate(to));
+        section.append(document.createElement("br"), b);
+      }
+      const open = document.createElement("button");
+      open.textContent = "在单层中编辑 " + sel;
+      open.onclick = () => switchSheet(layerOf(sel), sel);
+      section.append(document.createElement("br"), open);
+      panel.append(section);
+    }
+    const wireColors = ["#007f77", "#6553bf", "#ce641e"];
+    function architecture() {
+      const flat = activeMode === "atlas",
+        iso = activeMode === "iso";
+      const [xx, xy, yx, yy] = flat
+        ? [1, 0, 0, 1]
+        : iso
+          ? [0.96, 0.205, -0.66, 0.56]
+          : [1, 0, -0.36, 0.64];
+      const thickness = flat ? 0 : +$("depth").value,
+        gap = +$("apart").value;
+      const rows = sheets(),
+        byLayer = new Map(),
+        items = new Map();
+      const depths = { panel: flat ? 0 : 8, board: flat ? 0 : 9 };
+      const base = shapes(),
+        bins = new Map();
+      for (const [i, s] of rows.entries()) {
+        if (!muted.has(s.id))
+          byLayer.set(s.id, { ...s, i, boards: [], cells: [] });
+      }
+      if (!byLayer.size) {
+        muted.clear();
+        return architecture();
+      }
+      for (const a of p.cells) {
+        const plane = byLayer.get(layerOf(a.id));
+        if (!plane) continue;
+        const l = p.layout[a.id],
+          r = cellBox(l.canvas || l);
+        const k = boardOf(a.id);
+        if (k) {
+          if (!bins.has(k)) bins.set(k, []);
+          bins.get(k).push(r);
+        }
+        const o = { a, r, plane, k, depth: thickness + (k ? depths.board : 0) };
+        plane.cells.push(o);
+        items.set(a.id, o);
+      }
+      for (const a of p.blocks) {
+        const plane = byLayer.get(layerOf(a.id));
+        if (!plane || a.freePool) continue;
+        const r = p.layout[a.id]?.canvas || base[a.id],
+          sub = bins.get(a.id) || [],
+          bb = bounds(sub);
+        const X = sub.length ? Math.min(r.x, bb.x - 27) : r.x,
+          Y = sub.length ? Math.min(r.y, bb.y - 66) : r.y;
+        const o = {
+          a,
+          plane,
+          r: {
+            x: X,
+            y: Y,
+            w: Math.max(270, +r.w || 0, sub.length ? bb.x + bb.w - X + 27 : 0),
+            h: Math.max(140, +r.h || 0, sub.length ? bb.y + bb.h - Y + 27 : 0),
+          },
+          depth: depths.board,
+        };
+        if (!flat) {
+          const clearance = Math.round(thickness / yy);
+          o.r.y -= clearance;
+          o.r.h += clearance;
+        }
+        plane.boards.push(o);
+        items.set(a.id, o);
+      }
+      const planes = [...byLayer.values()];
+      let widest = 0,
+        top = 0;
+      for (const g of planes) {
+        const bb = bounds([...g.boards, ...g.cells].map((o) => o.r));
+        g.w = Math.max(bb.w + 94, 420);
+        g.h = Math.max(bb.h + 80, 138);
+        g.left = bb.x - 47;
+        g.back = bb.y - 40;
+        g.width = g.w * xx - g.h * yx;
+        g.height = g.h * yy + g.w * xy;
+        widest = Math.max(widest, g.width);
+      }
+      planes.forEach((g, i) => (g.rank = i));
+      const locked = drag?.kind === "mapMove" ? drag.slots : null;
+      planSlots = new Map();
+      for (const g of planes) {
+        const X = (widest - g.width) / 2 - g.h * yx,
+          Y = top + thickness + 28;
+        g.ox = X - g.left * xx - g.back * yx;
+        g.oy = Y - g.left * xy - g.back * yy;
+        if (locked?.has(g.id)) Object.assign(g, locked.get(g.id));
+        planSlots.set(g.id, { ox: g.ox, oy: g.oy });
+        g.point = (u, v, h = 0) => [
+          g.ox + u * xx + v * yx,
+          g.oy + u * xy + v * yy - h,
+        ];
+        g.r = { x: g.left, y: g.back, w: g.w, h: g.h };
+        g.badge = [-38, Y + g.height * 0.4];
+        top += g.height + gap + thickness + depths.panel + 24;
+      }
+      mapEdges = [];
+      function push(u, v, type, label, dest, plane = false) {
+        if (!items.has(u) || !dest) return;
+        const from = items.get(u);
+        mapEdges.push({
+          u,
+          v,
+          type,
+          label,
+          dest,
+          plane,
+          from,
+          to: items.get(v),
+          cross: from.plane !== dest,
+        });
+      }
+      for (const [u, { a }] of items) {
+        if (isBlock(u))
+          for (const [v, label] of Object.entries(a.relations || {}))
+            push(u, v, 1, label, items.get(v)?.plane);
+        else
+          for (const v of depList(a))
+            push(u, v, 0, "依赖", items.get(v)?.plane);
+        const c = p.layout[u]?.canvas;
+        if (c?.jump) {
+          const obj = items.get(c.jumpCode);
+          if (obj && obj.plane.id === c.jump)
+            push(u, c.jumpCode, 2, "层级关联", obj.plane);
+          else if (!c.jumpCode)
+            push(u, "@" + c.jump, 2, "层级跳转", byLayer.get(c.jump), true);
+        }
+      }
+      const filter = $("trace").value;
+      const seed = new Set(sel ? [sel] : []);
+      if (isBlock(sel))
+        for (const [k, o] of items) if (o.k === sel) seed.add(k);
+      const up = filter === "up",
+        down = filter === "down",
+        focus = new Set(seed);
+      if (up || down) {
+        const adj = new Map();
+        for (const e of mapEdges)
+          if (e.type !== 2) {
+            const k = up ? e.u : e.v;
+            if (!adj.has(k)) adj.set(k, []);
+            adj.get(k).push(up ? e.v : e.u);
+          }
+        for (const k of focus) for (const t of adj.get(k) || []) focus.add(t);
+      }
+      const drawn = mapEdges.filter((e) => {
+        if (filter === "none" || (filter === "cross" && !e.cross)) return false;
+        const touch = seed.has(e.u) || seed.has(e.v);
+        if (filter === "near" && !touch) return false;
+        if (
+          (up || down) &&
+          (e.type === 2 || !(up ? focus.has(e.u) : focus.has(e.v)))
+        )
+          return false;
+        e.hot = touch || up || down;
+        return true;
+      });
+      for (const e of drawn)
+        if (e.hot) {
+          focus.add(e.u);
+          focus.add(e.v);
+        }
+      for (const k of focus) if (items.get(k)?.k) focus.add(items.get(k).k);
+      const dim = sel && items.has(sel) && filter !== "none";
+      const clip = (t, n) => {
+        const a = Array.from(String(t || ""));
+        return esc(
+          a.length > n ? a.slice(0, n - 1).join("") + "…" : a.join(""),
+        );
+      };
+      const poly = (points, fill, stroke = "", cls = "") =>
+        '<polygon class="' +
+        cls +
+        '" points="' +
+        points.join(" ") +
+        '" fill="' +
+        fill +
+        '" stroke="' +
+        (stroke || fill) +
+        '" stroke-linejoin="round"/>';
+      const label = (pt, value, color, size, weight = 600, anchor = "start") =>
+        '<text x="' +
+        pt[0] +
+        '" y="' +
+        pt[1] +
+        '" text-anchor="' +
+        anchor +
+        '" font-size="' +
+        size +
+        '" font-weight="' +
+        weight +
+        '" fill="' +
+        color +
+        '">' +
+        value +
+        "</text>";
+      function prism(g, r, h, t, fill, side, front, stroke) {
+        const A = g.point(r.x, r.y, h),
+          B = g.point(r.x + r.w, r.y, h),
+          C = g.point(r.x + r.w, r.y + r.h, h),
+          D = g.point(r.x, r.y + r.h, h),
+          low = ([x, y]) => [x, y + t];
+        return (
+          (t
+            ? poly([D, C, low(C), low(D)], front) +
+              poly([B, C, low(C), low(B)], side)
+            : "") + poly([A, B, C, D], fill, stroke, "topface")
+        );
+      }
+      const layers = [],
+        wires = [];
+      frames = {};
+      for (const g of planes) {
+        const [bg, line, ink] = palette[g.i % palette.length];
+        layers.push(
+          '<g data-layer="' +
+            g.i +
+            '">' +
+            prism(g, g.r, 0, depths.panel, bg + "a6", line, line + "a0", line),
+        );
+        const [X, Y] = g.badge;
+        layers.push(
+          '<g class="planeTitle" data-plane="' +
+            g.i +
+            '"><rect x="' +
+            (X - 163) +
+            '" y="' +
+            (Y - 39) +
+            '" width="163" height="76" rx="12" fill="white" stroke="' +
+            line +
+            '"/>' +
+            label(
+              [X - 148, Y - 15],
+              "L" +
+                String(g.i + 1).padStart(2, "0") +
+                "　" +
+                g.cells.length +
+                " 格",
+              ink,
+              15,
+            ) +
+            label([X - 148, Y + 15], clip(g.name, 7), ink, 19, 700) +
+            "</g>",
+        );
+        if (!g.cells.length && !g.boards.length)
+          layers.push(
+            label(
+              g.point(g.left + 70, g.back + 80),
+              "空层 · 点击层名编辑",
+              ink,
+              18,
+            ),
+          );
+        for (const o of [
+          ...g.boards,
+          ...g.cells.sort((a, b) => a.r.y - b.r.y || a.r.x - b.r.x),
+        ]) {
+          const { r, a, depth, k } = o,
+            id = a.id,
+            board = isBlock(id);
+          const tint = p.layout[k || id]?.tint,
+            colors =
+              palette[
+                Number.isInteger(tint) && palette[tint]
+                  ? tint
+                  : (k || id).charCodeAt(0) % 5
+              ];
+          const [light, mid, dark] = colors,
+            hot = id === sel;
+          const pt = g.point(r.x, r.y, depth),
+            end = g.point(r.x + r.w, r.y + r.h, depth);
+          frames[id] = {
+            x: pt[0] + r.h * yx,
+            y: pt[1],
+            w: r.w * xx - r.h * yx,
+            h: end[1] - pt[1] + (board ? depths.board : thickness),
+          };
+          const opacity = dim && !focus.has(id) ? 0.28 : 1;
+          layers.push(
+            '<g data-id="' +
+              id +
+              '" opacity="' +
+              opacity +
+              '" class="volume ' +
+              (hot ? "picked" : "") +
+              '"><title>' +
+              esc(id + " · " + a.name) +
+              "</title>",
+          );
+          layers.push(
+            prism(
+              g,
+              r,
+              depth,
+              board ? depths.board : thickness,
+              hot ? "#bdffed" : board ? light : "#ffffff",
+              dark,
+              mid,
+              hot ? "#008474" : mid,
+            ),
+          );
+          if (board) {
+            const pos = g.point(r.x + 19, r.y + 32, depth);
+            layers.push(
+              '<g transform="translate(' +
+                pos.join(" ") +
+                ") rotate(" +
+                (iso ? 12 : 0) +
+                ')">' +
+                label(
+                  [0, 0],
+                  clip(
+                    id + "  " + (a.name === id ? "板块" : a.name),
+                    Math.floor(r.w / 20),
+                  ),
+                  dark,
+                  18,
+                  700,
+                ) +
+                "</g>",
+            );
+          } else {
+            const [cx, cy] = g.point(r.x + r.w / 2, r.y + r.h / 2, depth);
+            layers.push(
+              label([cx, cy - 4], clip(id, 13), dark, 19, 750, "middle") +
+                label(
+                  [cx, cy + 18],
+                  clip(a.name === id ? "未命名" : a.name, 8),
+                  "#1f374c",
+                  20,
+                  650,
+                  "middle",
+                ),
+            );
+            if (flat)
+              layers.push(
+                '<circle class="mapPort" cx="' +
+                  (cx + 103) +
+                  '" cy="' +
+                  cy +
+                  '" r="7" fill="#008677" stroke="white" stroke-width="2"/>',
+              );
+          }
+          layers.push("</g>");
+        }
+        layers.push("</g>");
+      }
+      // Route from a projected edge, with an outside lane for each cross-layer connection.
+      let lanes = [0, 0],
+        extent = 0;
+      function exit(o, left, lane) {
+        const { r, plane: g, depth } = o;
+        const u = left ? r.x : r.x + r.w,
+          v = r.y + (isBlock(o.a.id) ? 27 : r.h * 0.5);
+        const dir = left ? -1 : 1,
+          turn = u + dir * 14;
+        const ys = [v, r.y + r.h + 16, r.y - 17];
+        const blocked = (y) =>
+          g.cells.some(
+            (t) =>
+              t !== o &&
+              t.r.y - 7 <= y &&
+              y <= t.r.y + t.r.h + 9 &&
+              (left ? t.r.x < u : t.r.x > u),
+          );
+        const clear = ys.find((y) => !blocked(y)) ?? ys[1];
+        const result = [g.point(u, v, depth), g.point(turn, v, depth)];
+        if (clear !== v) result.push(g.point(turn, clear, depth));
+        const end = g.point(left ? g.left : g.left + g.w, clear, depth);
+        result.push(end, [lane, end[1]]);
+        return result;
+      }
+      function localRoute(a, b) {
+        const g = a.plane,
+          A = a.r,
+          B = b.r;
+        const x1 = A.x + A.w / 2,
+          x2 = B.x + B.w / 2,
+          y1 = A.y + A.h / 2,
+          y2 = B.y + B.h / 2;
+        if (
+          Math.abs(x1 - x2) < 100 &&
+          !isBlock(a.a.id) &&
+          !isBlock(b.a.id) &&
+          Math.abs(y1 - y2) <= 175
+        ) {
+          const dy = Math.sign(y2 - y1),
+            h = a.depth;
+          return [
+            g.point(x1, y1 + (dy * A.h) / 2, h),
+            g.point(x1, (y1 + y2) / 2, h),
+            g.point(x2, (y1 + y2) / 2, b.depth),
+            g.point(x2, y2 - (dy * B.h) / 2, b.depth),
+          ];
+        }
+        const dir = x2 >= x1 ? 1 : -1,
+          ax = x1 + (dir * A.w) / 2,
+          bx = x2 - (dir * B.w) / 2;
+        const P = isBlock(a.a.id) ? A.y + 26 : y1,
+          Q = isBlock(b.a.id) ? B.y + 26 : y2;
+        const points = [
+          [ax, P],
+          [ax + dir * 13, P],
+        ];
+        if (Math.abs(ax - bx) > 135 || Math.abs(P - Q) > 85) {
+          const row = Math.max(A.y + A.h, B.y + B.h) + 18;
+          points.push([ax + dir * 13, row], [bx - dir * 13, row]);
+        }
+        points.push([bx - dir * 13, Q], [bx, Q]);
+        return points.map(([u, v], i) =>
+          g.point(u, v, i < points.length / 2 ? a.depth : b.depth),
+        );
+      }
+      // Use the open space between neighbouring plates when both ports face the gap.
+      function across(a, b) {
+        if (
+          !b ||
+          isBlock(a.a.id) ||
+          isBlock(b.a.id) ||
+          Math.abs(a.plane.rank - b.plane.rank) !== 1
+        )
+          return null;
+        const reverse = a.plane.rank > b.plane.rank;
+        const first = reverse ? b : a,
+          last = reverse ? a : b;
+        const port = (o, front) => {
+          const { plane: g, r } = o;
+          const X = r.x + r.w / 2,
+            Y = front ? r.y + r.h : r.y;
+          if (
+            g.cells.some(
+              (other) =>
+                other !== o &&
+                other.r.x - 12 < X &&
+                X < other.r.x + other.r.w + 12 &&
+                (front ? other.r.y > Y - 6 : other.r.y + other.r.h < Y + 6),
+            )
+          )
+            return null;
+          return [
+            g.point(X, Y, o.depth),
+            g.point(X, front ? g.back + g.h : g.back, front ? 0 : o.depth),
+          ];
+        };
+        const start = port(first, true),
+          end = port(last, false);
+        if (!start || !end || end[1][1] - start[1][1] < 16) return null;
+        const mid = (start[1][1] + end[1][1]) / 2;
+        const route = [
+          ...start,
+          [start[1][0], mid],
+          [end[1][0], mid],
+          ...end.reverse(),
+        ];
+        return reverse ? route.reverse() : route;
+      }
+      drawn.sort((a, b) => Number(a.hot) - Number(b.hot));
+      for (const [i, e] of drawn.entries()) {
+        const { from: a, to: b, type, hot } = e;
+        let route = e.cross ? across(a, b) : localRoute(a, b);
+        if (!route) {
+          const left =
+            e.plane || a.r.x - a.plane.left + a.r.w / 2 < a.plane.w / 2;
+          const slot = (lanes[+left]++ % 13) * 10;
+          extent = Math.max(extent, slot);
+          const lane = left ? -228 - slot : widest + 38 + slot;
+          const out = exit(a, left, lane);
+          if (e.plane) {
+            const [u, v] = e.dest.badge;
+            route = [...out, [lane, v], [u - 164, v]];
+          } else route = [...out, ...exit(b, left, lane).reverse()];
+        }
+        const path = "M" + route.join(" L"),
+          color = wireColors[type];
+        const fade = dim && !hot ? 0.13 : 1;
+        const desc =
+          e.u + " → " + (e.plane ? e.dest.name : e.v) + " · " + e.label;
+        wires.push(
+          '<g class="mapRoute" data-kind="' +
+            type +
+            '" data-cross="' +
+            e.cross +
+            '" opacity="' +
+            fade +
+            '"><path d="' +
+            path +
+            '" fill="none" stroke="white" stroke-width="5" stroke-linejoin="round"/><path d="' +
+            path +
+            '" fill="none" stroke="' +
+            color +
+            '" stroke-width="' +
+            (hot ? 3.5 : 2.5) +
+            '" stroke-linejoin="round" ' +
+            (type === 2 ? 'stroke-dasharray="8 5"' : "") +
+            ' marker-end="url(#arr' +
+            type +
+            ')"/><circle cx="' +
+            route[0][0] +
+            '" cy="' +
+            route[0][1] +
+            '" r="4.5" fill="' +
+            color +
+            '"/><path d="' +
+            path +
+            '" class="routeHit" data-route="' +
+            i +
+            '" stroke="transparent" stroke-width="12" fill="none"><title>' +
+            esc(desc) +
+            "</title></path></g>",
+        );
+      }
+      const defs = wireColors
+        .map(
+          (c, i) =>
+            '<marker id="arr' +
+            i +
+            '" markerWidth="11" markerHeight="12" markerUnits="userSpaceOnUse" refX="10" refY="6" orient="auto"><path d="M0 0L11 6L0 12Z" fill="' +
+            c +
+            '"/></marker>',
+        )
+        .join("");
+      world.innerHTML =
+        '<svg width="1" height="1" class="atlasSVG"><defs>' +
+        defs +
+        "</defs>" +
+        layers.join("") +
+        wires.join("") +
+        '<path id="mapLine" fill="none" stroke="#087e70" stroke-width="3" stroke-dasharray="7 5"/></svg>';
+      world.querySelectorAll("[data-route]").forEach(
+        (path) =>
+          (path.onpointerdown = (e) => {
+            e.stopPropagation();
+            if (!checkDraft()) return;
+            const link = drawn[Number(path.dataset.route)];
+            if (link.type === 0) return showLink(link.u, link.v);
+            if (link.type === 1) return relation(link.u, link.v);
+            return switchSheet(link.dest.id, link.plane ? "" : link.v);
+          }),
+      );
+      visible = Object.keys(frames);
+      atlasBox = {
+        x: -250 - extent,
+        y: -15,
+        w: widest + 338 + 2 * extent,
+        h: top - gap + 38,
+      };
+      $("mask").textContent = "可见层 " + planes.length + "/" + rows.length;
+      $("hint").textContent =
+        !sel && ["up", "down", "near"].includes(filter)
+          ? "请选择一个格子或板块"
+          : planes.length +
+            " 层 · " +
+            visible.length +
+            " 项 · " +
+            drawn.length +
+            " 条线（跨层 " +
+            drawn.filter((e) => e.cross).length +
+            "）";
+      $("emptyCanvas").hidden = true;
+      $("quickTip").textContent = flat
+        ? "拖动格子或板块编辑本层位置。拖动圆点可跨层连接文件。点击层名返回单层。"
+        : "拖动画布平移，滚轮缩放。点选格子高亮关联，点击层名进入单层。";
+    }
+    function spatialDown(e) {
+      const node = e.target.closest("[data-id]"),
+        id = node?.dataset.id;
+      const plane = e.target.closest("[data-plane]");
+      if (plane) return switchSheet(sheets()[+plane.dataset.plane].id);
+      const wire = e.target.classList.contains("mapPort");
+      if (id) choose(id);
+      const canMove = id && activeMode === "atlas";
+      drag = {
+        id,
+        kind: wire ? "mapWire" : canMove ? "mapMove" : "pan",
+        X: e.clientX,
+        Y: e.clientY,
+        x,
+        y,
+        slots: planSlots,
+      };
+      if (canMove) {
+        const group = [id];
+        if (isBlock(id))
+          for (const t of p.cells) if (boardOf(t.id) === id) group.push(t.id);
+        drag.start = group.map((k) => [
+          k,
+          { ...(p.layout[k]?.canvas || p.layout[k] || shapes()[k]) },
+        ]);
+      }
+      canvas.setPointerCapture(e.pointerId);
+    }
+    function spatialDrag(e, dx, dy) {
+      if (drag.kind === "mapWire") {
+        const r = frames[drag.id],
+          pos = point(e);
+        $("mapLine").setAttribute(
+          "d",
+          "M" +
+            (r.x + r.w) +
+            " " +
+            (r.y + r.h / 2) +
+            " L" +
+            pos.x +
+            " " +
+            pos.y,
+        );
+        return;
+      }
+      for (const [id, o] of drag.start) {
+        const r = sheetPos(id),
+          q = $("snap").checked ? 10 : 1;
+        r.x = q * Math.round((o.x + dx / z) / q);
+        r.y = q * Math.round((o.y + dy / z) / q);
+      }
+      graph();
+    }
+    $("crossDemo").onclick = () => {
+      const previous = p;
+      const draft = {
+        name: "个人终端 · 跨层连线示例",
+        description: "演示工程，供比较平铺、堆叠和斜视。",
+        canvasLayers: ["交互入口", "任务调度", "模型服务"].map((name, i) => ({
+          id: "s" + (i + 1),
+          name,
+        })),
+        blocks: [],
+        cells: [],
+        layout: {},
+      };
+      const names = [
+        ["会话工作台", "会话输入", "消息列表", "状态提示"],
+        ["执行调度", "请求解析", "任务队列", "结果分发"],
+        ["模型接入", "模型注册", "推理调用", "状态记录"],
+      ];
+      for (let i = 0; i < 3; i++) {
+        const k = "ABC"[i],
+          layer = "s" + (i + 1);
+        draft.blocks.push({
+          id: k,
+          name: names[i][0],
+          description: [
+            "接收请求并展示执行结果。",
+            "拆解请求，协调模型任务。",
+            "提供模型注册、推理与记录能力。",
+          ][i],
+        });
+        draft.layout[k] = {
+          x: 0,
+          y: i * 340,
+          tint: [0, 1, 2][i],
+          canvas: { layer, x: 0, y: 0 },
+        };
+        for (let j = 1; j <= 3; j++) {
+          const id = k + "00" + j,
+            x = 27 + (j - 1) * 275;
+          draft.cells.push({
+            id,
+            name: names[i][j],
+            file: "src/" + ["ui", "tasks", "models"][i] + "/" + id + ".ts",
+            dependencies:
+              {
+                A001: ["B001"],
+                A002: ["A001"],
+                B001: ["B002"],
+                B002: ["C002"],
+                C002: ["C001"],
+                B003: ["C003"],
+              }[id] || [],
+          });
+          draft.layout[id] = {
+            x,
+            y: i * 340 + 66,
+            canvas: { layer, board: k, x, y: 66 },
+          };
+        }
+      }
+      draft.layout.A003.canvas.jump = "s2";
+      draft.layout.A003.canvas.jumpCode = "B003";
+      draft.blocks[1].relations = { C: "提交推理请求" };
+      mergeFiles([draft], true);
+      if (p !== previous && p?.name === draft.name && !homeOpen())
+        setMode("iso");
+    };
     function graph() {
+      viewControls();
+      if (spatial()) {
+        $("trail").hidden = true;
+        return architecture();
+      }
+
       const flat = activeMode === "sheet";
 
       $("trail").hidden = activeMode !== "level";
@@ -3243,7 +4289,7 @@
         : "＋ 新建板块";
     }
     function fit() {
-      const b = bounds(Object.values(frames));
+      const b = spatial() ? atlasBox : bounds(Object.values(frames));
       if (!b.w) {
         x = y = 0;
         z = 1;
@@ -4016,10 +5062,11 @@
       $("tree").innerHTML = [
         { id: "", name: p.name },
         ...all()
-          .filter(
-            (t) =>
-              activeMode !== "sheet" ||
-              (!t.freePool && layerOf(t.id) === sheet),
+          .filter((t) =>
+            spatial()
+              ? !t.freePool && !muted.has(layerOf(t.id))
+              : activeMode !== "sheet" ||
+                (!t.freePool && layerOf(t.id) === sheet),
           )
           .sort((a, b) => a.id.localeCompare(b.id)),
       ]
@@ -4509,6 +5556,7 @@
         info.textContent = readinessLabel(a);
         panel.append(info);
       }
+      if (sel && spatial()) atlasDetails();
       if (sel && activeMode === "sheet") sheetTools(a);
       if (sel) designPanel(a);
       fieldsPanel(a, ownerFor(sel));
@@ -4673,6 +5721,9 @@
             r.targets = r.targets.map(replace);
           for (const pos of Object.values(p.layout))
             if (pos.canvas?.board) pos.canvas.board = replace(pos.canvas.board);
+          for (const pos of Object.values(p.layout))
+            if (pos.canvas?.jumpCode)
+              pos.canvas.jumpCode = replace(pos.canvas.jumpCode);
           for (const t of all()) t.id = replace(t.id);
           for (const b of p.blocks)
             if (b.relations)
@@ -4693,7 +5744,7 @@
           change();
           choose(id);
         };
-        if (activeMode !== "sheet") panel.append(move);
+        if (activeMode !== "sheet" && !spatial()) panel.append(move);
       }
       if (sel) {
         panel.append(document.createElement("hr"));
@@ -4721,6 +5772,7 @@
             for (const t of p.cells) if (t.links) delete t.links[sel];
             for (const b of p.blocks) if (b.relations) delete b.relations[sel];
             delete p.layout[sel];
+            for (const t of all()) syncJump(t);
             change();
             choose(activeMode === "sheet" ? "" : parent(sel));
           },
@@ -4750,6 +5802,7 @@
       zoom(e.deltaY > 0 ? 0.9 : 1.1, e.clientX - r.left, e.clientY - r.top);
     };
     function add(prefix = "", isCell = false, point = null) {
+      if (spatial()) switchSheet(prefix ? layerOf(prefix) : sheet, prefix);
       if (activeMode === "sheet" && isCell) return batch(prefix);
       if (!p || !checkDraft()) return;
       const ids = new Set(all().map((a) => a.id));
@@ -4859,6 +5912,7 @@
     }
     function choose(id) {
       if (!checkDraft()) return;
+      if (spatial() && id && find(id)) sheet = layerOf(id);
       if (activeMode === "sheet" && id && find(id) && layerOf(id) !== sheet)
         sheet = layerOf(id);
       if (scope && !find(scope)) {
@@ -4934,6 +5988,11 @@
             ? setMode("all")
             : add();
     function setMode(name) {
+      if (!checkDraft() || drag) {
+        $("viewMode").value = activeMode;
+        return;
+      }
+      if (spatial() && !cameras.includes(name)) muted.clear();
       if (name === "sheet") return switchSheet(sel ? layerOf(sel) : sheet, sel);
       if (name === "level") return enter(parent(sel), sel);
       scope =
@@ -5105,6 +6164,12 @@
       menu(id || "画布操作", options);
     }
     canvas.oncontextmenu = (e) => {
+      if (spatial()) {
+        e.preventDefault();
+        const id = e.target.closest("[data-id]")?.dataset.id;
+        if (id) switchSheet(layerOf(id), id);
+        return;
+      }
       if (activeMode === "sheet") {
         if (e.target.closest("#trail,footer")) return;
         e.preventDefault();
@@ -5133,6 +6198,7 @@
       ]);
     };
     canvas.ondblclick = (e) => {
+      if (spatial()) return;
       if (activeMode === "level") return;
       if (!e.target.closest("[data-id],.edge")) popup(e);
     };
@@ -5145,6 +6211,7 @@
         !checkDraft()
       )
         return;
+      if (spatial()) return spatialDown(e);
       const item = e.target.closest("[data-id]"),
         id = item?.dataset.id,
         op = e.target.dataset.op;
@@ -5157,7 +6224,10 @@
       ) {
         if (lastPress.id === id && performance.now() - lastPress.time < 370) {
           lastPress = {};
-          return switchSheet(p.layout[id].canvas.jump);
+          return switchSheet(
+            p.layout[id].canvas.jump,
+            p.layout[id].canvas.jumpCode,
+          );
         }
         lastPress = { id, time: performance.now() };
       }
@@ -5282,6 +6352,8 @@
         for (const k of visible) layerPos(k);
       }
       drag.moved = true;
+      if (drag.kind === "mapMove" || drag.kind === "mapWire")
+        return spatialDrag(e, dx, dy);
       const pos = point(e);
       switch (drag.kind) {
         case "pan":
@@ -5358,6 +6430,27 @@
       if (!d) return;
       drag = null;
       $("marquee").hidden = true;
+      if (d.kind === "mapMove") {
+        if (d.moved) {
+          const prev = frames[d.id];
+          change();
+          graph();
+          const cur = frames[d.id];
+          x += (prev.x - cur.x) * z;
+          y += (prev.y - cur.y) * z;
+          view();
+        }
+        return;
+      }
+      if (d.kind === "mapWire") {
+        const target = document
+          .elementFromPoint(e.clientX, e.clientY)
+          ?.closest(".volume")?.dataset.id;
+        if (target && !isBlock(target)) connect(d.id, target);
+        graph();
+        return;
+      }
+      if (d.kind === "pan" && d.id && spatial()) return;
       if (d.kind === "wire") {
         const target = document
           .elementFromPoint(e.clientX, e.clientY)
@@ -5391,7 +6484,8 @@
     };
     canvas.onlostpointercapture = () => {
       if (!drag) return;
-      if (drag.moved && ["move", "size"].includes(drag.kind)) change();
+      if (drag.moved && ["move", "size", "mapMove"].includes(drag.kind))
+        change();
       drag = null;
       $("marquee").hidden = true;
       graph();
@@ -5425,7 +6519,9 @@
       }
     };
     const offline =
-        location.protocol === "file:" || location.protocol === "about:",
+        document.documentElement.hasAttribute("data-preview") ||
+        location.protocol === "file:" ||
+        location.protocol === "about:",
       isBlock = (id) => /^[A-Z]+$/.test(id);
     const matches = (target, code) =>
       target === "*" ||
@@ -6146,6 +7242,11 @@
       mergeFiles([draft], true);
     };
     showHome();
+    if (document.documentElement.hasAttribute("data-preview")) {
+      $("crossDemo").click();
+      main.classList.add("leftOff");
+      requestAnimationFrame(fit);
+    }
     setInterval(() => {
       if (
         key &&

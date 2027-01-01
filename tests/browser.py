@@ -114,6 +114,61 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         t.click('#tabs button:nth-child(3)')
         assert t.locator('.card').count()==12
         t.click('#homeBtn')
+        t.click('#crossDemo')
+        t.wait_for_selector('.atlasSVG .volume')
+        original=t.evaluate('json(p)')
+        def camera(mode):
+            t.click('[data-camera='+mode+']')
+            assert t.evaluate("activeMode")==mode
+        def trace(value):
+            t.select_option('#trace',value)
+            return t.locator('.mapRoute').count()
+        for mode in ['atlas','stack','iso']:
+            camera(mode)
+            assert t.locator('.volume').count()==12
+            assert trace('all')==8
+            assert trace('cross')==5
+            assert trace('none')==0
+            trace('all')
+        t.click('.volume[data-id=B002]')
+        assert trace('near')==2
+        assert trace('up')==2
+        assert trace('down')==3
+        trace('all')
+        t.click('#mask')
+        t.locator('#maskList input').nth(1).uncheck()
+        t.click('#applyMask')
+        assert t.locator('.volume').count()==8
+        assert trace('cross')==0
+        t.click('#resetCamera')
+        t.evaluate("""()=>{for(const k of ['apart','depth']){const q=document.getElementById(k); q.value=q.max; q.dispatchEvent(new Event('input'))}}""")
+        assert t.evaluate("json(p)")==original
+        t.click('#resetCamera')
+        camera('atlas')
+        def center_of(query):
+            b=t.locator(query).bounding_box()
+            return (b['x']+b['width']/2,b['y']+b['height']/2)
+        def drag_between(a,b):
+            t.mouse.move(*a)
+            t.mouse.down()
+            t.mouse.move(*b,steps=5)
+            t.mouse.up()
+        a=center_of('.volume[data-id=A002]')
+        drag_between(a,(a[0]+16,a[1]+8))
+        assert t.evaluate("p.layout.A002.canvas.x")>302
+        t.click('#undo')
+        assert t.evaluate('json(p)')==original
+        trace('none')
+        drag_between(center_of('.volume[data-id=A003] .mapPort'),center_of('.volume[data-id=C001]'))
+        assert t.evaluate("find('A003').dependencies.includes('C001')")
+        t.click('#undo')
+        assert t.evaluate('json(p)')==original
+        t.click('[data-plane="0"]')
+        t.click('.card[data-id=A003]')
+        t.select_option('[aria-label="跳转目标编码"]','B002')
+        camera('iso')
+        assert t.evaluate("mapEdges.some(e=>e.type===2 && e.v==='B002')")
+        t.click('#homeBtn')
         t.click('#template')
         t.wait_for_selector('.layer[data-id=C]')
         t.screenshot(path='/tmp/layers.png')

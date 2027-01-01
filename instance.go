@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const version = "0.4.0"
+const version = "0.5.0"
 const endpoint = "http://127.0.0.1:8765"
 
 // Older builds also identify themselves via MCP initialize.
