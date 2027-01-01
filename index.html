@@ -1351,7 +1351,125 @@
       color: #00685e;
       font-weight: 600;
     }
+
+    #inboxBox {
+      width: min(900px, 94vw);
+      max-width: 94vw;
+      padding: 22px;
+      background: #f5f9fa;
+      color: #183748;
+    }
+    #inboxBox section,
+    #inboxBox form {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    #inboxBox form {
+      background: white;
+      border: 1px solid #c9dadd;
+      padding: 14px;
+      margin-top: 12px;
+      border-radius: 12px;
+    }
+    #inboxBox [hidden] {
+      display: none !important;
+    }
+    #inboxBox textarea {
+      width: 100%;
+      min-height: 68px;
+      resize: vertical;
+      font: inherit;
+      padding: 10px;
+      box-sizing: border-box;
+    }
+    #inboxBox select,
+    #inboxBox input {
+      max-width: 100%;
+      min-width: 0;
+      flex: 1 1 125px;
+    }
+    #ideaList {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
+      gap: 12px;
+      max-height: 45vh;
+      overflow: auto;
+    }
+    #ideaList article {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      background: white;
+      border: 1px solid #d6e2e6;
+      border-radius: 10px;
+      padding: 15px;
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+    #ideaList p {
+      white-space: pre-wrap;
+      margin: 0;
+      flex: 1;
+    }
+    #ideaList small {
+      color: #57717a;
+    }
+    #ideaList button {
+      font-size: 13px;
+      padding: 5px 9px;
+    }
+    #ideaError {
+      color: #995000;
+    }
+    #layerInbox,
+    #homeInbox,
+    .ideaCount {
+      color: #00776c;
+    }
+    #layerInbox {
+      border: 1px dashed #52ad9c;
+    }
   </style>
+  <dialog id="inboxBox">
+    <section>
+      <b id="ideaHeading">暂存区管理</b
+      ><select id="ideaFilter" aria-label="筛选工程"></select
+      ><button onclick="$('inboxBox').close()">关闭</button>
+    </section>
+    <form id="ideaForm">
+      <textarea
+        id="ideaText"
+        aria-label="想法"
+        placeholder="先写一句想法…　Ctrl + Enter 保存"
+        required
+      ></textarea>
+      <input id="ideaName" placeholder="名称（可留空）" aria-label="名称" />
+      <select id="ideaKind" aria-label="类型">
+        <option value="cell">格子</option>
+        <option value="block">板块</option>
+      </select>
+      <select id="ideaDest" aria-label="所属工程"></select>
+      <button type="button" id="ideaCancel">取消</button
+      ><button class="primary" id="ideaSave">记下来</button>
+    </form>
+    <form id="ideaTarget" hidden>
+      <b style="width: 100%; overflow-wrap: anywhere" id="targetLabel"></b>
+      <select id="ideaLayer" aria-label="目标层级"></select
+      ><select id="ideaBoard" aria-label="目标板块"></select>
+      <input
+        required
+        id="ideaCode"
+        placeholder="正式编码"
+        aria-label="正式编码"
+      />
+      <button type="button" id="targetCancel">取消</button
+      ><button class="primary" id="targetSave">转入并保存</button>
+    </form>
+    <p role="status" id="ideaError"></p>
+    <div id="ideaList"></div>
+  </dialog>
   <nav id="projectBar" aria-label="已打开工程">
     <button id="tabHome">▦ 首页</button>
     <div id="openProjects"></div>
@@ -1395,6 +1513,7 @@
           "
         >
           AI 接入管理</button
+        ><button hidden id="homeInbox">暂存区管理</button
         ><button id="homeRemote" onclick="$('remoteButton').click()">
           远程访问</button
         ><button id="homeDirs" onclick="$('folderButton').click()">
@@ -1854,6 +1973,7 @@
     <button id="sceneDownload" class="primary">下载场景 JSON</button>
   </dialog>
   <div id="sheetbar">
+    <button id="layerInbox" hidden>L00 暂存</button>
     <div id="tabs"></div>
     <button id="newSheet">＋ 层级</button
     ><button id="singleBoard">＋ 板块</button
@@ -4992,6 +5112,7 @@
       $("tabHome").classList.toggle("chosen", homeOpen());
     }
     function focusTab() {
+      ideaCounts();
       projectTabs();
       $("openProjects")
         .querySelector(".chosen")
@@ -5646,6 +5767,7 @@
         container.append(card);
         observer.observe(card);
       }
+      ideaCounts();
     }
     function make(
       title,
@@ -8635,6 +8757,302 @@
           if (p && checkDraft()) detail();
         })
         .catch((e) => alert("读取场景设置失败 " + e.message));
+    const inboxBox = $("inboxBox");
+    let ideas = [],
+      ideaProjects = [],
+      ideaScope = "",
+      ideaEdit = null,
+      ideaTarget = null,
+      ideaVersion = "",
+      ideaTick = 0;
+    const ideaName = (id) =>
+      id ? ideaProjects.find((v) => v.project === id)?.name || id : "未归属";
+    const ideaError = (e) => ($("ideaError").textContent = e.message || e);
+    function ideaCounts() {
+      const counts = new Map();
+      for (const r of ideas)
+        counts.set(r.project, (counts.get(r.project) || 0) + 1);
+      $("homeInbox").textContent = "暂存区管理 · " + ideas.length;
+      $("layerInbox").textContent =
+        "L00 暂存 · " + (key ? counts.get(key) || 0 : 0);
+      for (const c of document.querySelectorAll("#library article.project")) {
+        let span = c.querySelector(".ideaCount");
+        if (!span) {
+          span = document.createElement("span");
+          span.className = "ideaCount";
+          c.querySelector("strong").append(span);
+        }
+        const n = counts.get(c.dataset.key);
+        span.textContent = n ? " · 暂存 " + n : "";
+      }
+    }
+    async function refreshIdeas(force = false) {
+      if (offline) return;
+      const t = ++ideaTick;
+      const result = await api(
+        "list_inbox",
+        force ? {} : { since: ideaVersion },
+      );
+      if (t !== ideaTick || !Array.isArray(result?.entries)) return;
+      ideas = result.entries;
+      ideaVersion = result.version;
+      ideaCounts();
+      if (inboxBox.open) renderIdeas();
+    }
+    function renderIdeas() {
+      const filter = $("ideaFilter"),
+        selected = filter.value;
+      const choices = [
+        ...new Set([
+          "",
+          ...ideaProjects.map((a) => a.project),
+          ...ideas.map((a) => a.project),
+        ]),
+      ];
+      filter.replaceChildren(new Option("全部 · " + ideas.length, "*"));
+      for (const id of choices)
+        filter.add(
+          new Option(
+            ideaName(id) + " · " + ideas.filter((r) => r.project === id).length,
+            id,
+          ),
+        );
+      filter.value = ideaScope || (choices.includes(selected) ? selected : "*");
+      const list = $("ideaList");
+      list.replaceChildren();
+      const button = (title, fn) => {
+        const b = document.createElement("button");
+        b.textContent = title;
+        b.onclick = fn;
+        return b;
+      };
+      for (const r of ideas) {
+        if (filter.value !== "*" && r.project !== filter.value) continue;
+        const card = document.createElement("article");
+        const add = (tag, s) => {
+          const e = document.createElement(tag);
+          e.textContent = s;
+          card.append(e);
+        };
+        add(
+          "small",
+          ideaName(r.project) +
+            " · " +
+            (r.kind === "block" ? "板块" : "格子") +
+            " · " +
+            r.id.slice(0, 10),
+        );
+        if (r.name) add("b", r.name);
+        add("p", r.text);
+        add("small", r.source + " · " + new Date(r.created).toLocaleString());
+        if (!guest) {
+          const controls = document.createElement("section");
+          controls.append(button("编辑 / 分配", () => editIdea(r)));
+          if (r.project) controls.append(button("转正式", () => targetIdea(r)));
+          controls.append(
+            button("删除", async () => {
+              if (!confirm("删除这条想法？\n" + r.text.slice(0, 80))) return;
+              try {
+                await api("delete_inbox", ideaRef(r));
+                if (ideaEdit === r || ideaTarget === r) editIdea();
+                await refreshIdeas(true);
+              } catch (e) {
+                ideaError(e);
+              }
+            }),
+          );
+          card.append(controls);
+        }
+        list.append(card);
+      }
+      if (!list.children.length) list.textContent = "这里还没有想法。";
+    }
+    const ideaRef = (r) => ({
+      id: r.id,
+      revision: r.revision,
+      project: r.project,
+    });
+    function editIdea(r = null) {
+      ideaEdit = r;
+      ideaTarget = null;
+      $("ideaError").textContent = "";
+      $("ideaTarget").hidden = true;
+      $("ideaForm").hidden = !!guest;
+      $("ideaText").value = r?.text || "";
+      $("ideaName").value = r?.name || "";
+      $("ideaKind").value = r?.kind || "cell";
+      $("ideaSave").textContent = r ? "保存修改" : "记下来";
+      $("ideaCancel").hidden = !r;
+      const dest = $("ideaDest");
+      dest.replaceChildren(new Option("未归属", ""));
+      for (const a of ideaProjects)
+        dest.add(new Option(a.name + " · " + a.project, a.project));
+      dest.value =
+        r?.project ??
+        (ideaScope ||
+          ($("ideaFilter").value === "*" ? "" : $("ideaFilter").value));
+      if (!guest) $("ideaText").focus();
+    }
+    async function openInbox(id) {
+      if (id && !key) return alert("请先保存工程，或从首页记录未归属想法。");
+      ideaScope = id ? key : "";
+      try {
+        ideaProjects = await api("project_index");
+        $("ideaHeading").textContent = id
+          ? "L00 · " + ideaName(key)
+          : "暂存区管理";
+        $("ideaFilter").hidden = !!id;
+        $("ideaFilter").replaceChildren(new Option("全部", "*"));
+        await refreshIdeas(true);
+        inboxBox.showModal();
+        renderIdeas();
+        editIdea();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+    $("ideaFilter").onchange = () => {
+      renderIdeas();
+      if (!ideaEdit)
+        $("ideaDest").value =
+          $("ideaFilter").value === "*" ? "" : $("ideaFilter").value;
+    };
+    $("ideaCancel").onclick = $("targetCancel").onclick = () => editIdea();
+    $("ideaForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const r = ideaEdit,
+        project = $("ideaDest").value;
+      if (!$("ideaDest").selectedOptions.length)
+        return ideaError("请选择工程或未归属");
+      const data = {
+        text: $("ideaText").value,
+        name: $("ideaName").value,
+        kind: $("ideaKind").value,
+      };
+      $("ideaSave").disabled = true;
+      try {
+        await api(
+          r ? "update_inbox" : "add_inbox",
+          r
+            ? { ...ideaRef(r), ...data, to_project: project }
+            : { ...data, project },
+        );
+        if (!ideaScope && $("ideaFilter").value !== "*")
+          $("ideaFilter").value = project;
+        editIdea();
+        await refreshIdeas(true);
+      } catch (e) {
+        ideaError(e);
+      } finally {
+        $("ideaSave").disabled = false;
+      }
+    };
+    $("ideaText").onkeydown = (e) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey))
+        $("ideaForm").requestSubmit();
+    };
+    async function targetIdea(r) {
+      try {
+        if (
+          (key === r.project && dirty) ||
+          opened.some((t) => t !== current && t.key === r.project && t.dirty)
+        )
+          throw Error("请先保存目标工程的草稿");
+        const q = await api("get_project", {
+          project: r.project,
+          layout: true,
+        });
+        const layers = q.canvasLayers?.length
+          ? q.canvasLayers
+          : [{ id: "s1", name: "第 1 层" }];
+        const level = $("ideaLayer"),
+          board = $("ideaBoard"),
+          code = $("ideaCode");
+        level.replaceChildren(...layers.map((l) => new Option(l.name, l.id)));
+        const block = r.kind === "block";
+        const suggest = () => {
+          const prefix = board.value;
+          if (block) {
+            const letter = Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ").find(
+              (c) => !q.blocks.some((b) => b.id === prefix + c),
+            );
+            code.value = letter ? prefix + letter : "";
+          } else {
+            let n = 1;
+            const used = new Set(q.cells.map((c) => c.id));
+            while (used.has(prefix + String(n).padStart(3, "0"))) n++;
+            code.value = prefix ? prefix + String(n).padStart(3, "0") : "";
+          }
+          $("targetSave").disabled = !block && !prefix;
+          $("ideaError").textContent =
+            !block && !prefix ? "该层还没有板块，请先创建板块。" : "";
+        };
+        level.onchange = () => {
+          board.replaceChildren();
+          if (block) board.add(new Option("顶级板块", ""));
+          for (const b of q.blocks)
+            if (
+              (q.layout?.[b.id]?.canvas?.layer || layers[0].id) === level.value
+            )
+              board.add(new Option(b.id + " " + b.name, b.id));
+          suggest();
+        };
+        board.onchange = suggest;
+        level.onchange();
+        ideaTarget = r;
+        ideaEdit = null;
+        $("ideaForm").hidden = true;
+        $("ideaTarget").hidden = false;
+        $("targetLabel").textContent =
+          ideaName(r.project) + " · " + (r.name || r.text.slice(0, 45));
+        $("ideaTarget").onsubmit = async (e) => {
+          e.preventDefault();
+          $("targetSave").disabled = true;
+          try {
+            const dest = code.value.trim().toUpperCase();
+            if (
+              (block ? dest.slice(0, -1) : dest.replace(/\d+$/, "")) !==
+              board.value
+            )
+              throw Error("编码与所选板块不一致");
+            if (key === r.project && dirty) throw Error("请先保存工程");
+            await api("promote_inbox", {
+              ...ideaRef(r),
+              code: dest,
+              layer: level.value,
+              project_revision: q.revision,
+            });
+            editIdea();
+            await refreshIdeas(true);
+            if (!homeOpen() && key === r.project) {
+              inboxBox.close();
+              await load(key);
+              if (find(dest)) switchSheet(level.value, dest);
+            } else ideaError("已转入 " + ideaName(r.project) + " · " + dest);
+          } catch (e) {
+            ideaError(e);
+          } finally {
+            $("targetSave").disabled = false;
+          }
+        };
+      } catch (e) {
+        ideaError(e);
+      }
+    }
+    $("homeInbox").hidden = $("layerInbox").hidden = offline;
+    $("homeInbox").onclick = () => openInbox(false);
+    $("layerInbox").onclick = () => openInbox(true);
+    if (!offline) {
+      const pollIdeas = () =>
+        refreshIdeas().catch((e) => {
+          if (inboxBox.open) ideaError(e);
+        });
+      pollIdeas();
+      setInterval(() => {
+        if (!document.hidden && !$("ideaSave").disabled) pollIdeas();
+      }, 3000);
+    }
+
     showHome();
     if (desktop) document.documentElement.dataset.boot = "ok";
     if (document.documentElement.hasAttribute("data-preview")) {

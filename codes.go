@@ -229,6 +229,7 @@ func schemas() []M {
 		{"name": "list_fields", "description": "按 owner 或场景列出字段目录", "inputSchema": M{"type": "object", "properties": filters}},
 		{"name": "get_field_definition", "description": "根据字段编号查询定义", "inputSchema": M{"type": "object", "properties": M{"id": M{"type": "string"}}, "required": []string{"id"}}},
 	}
+	tools = append(tools, inboxTools()...)
 	for _, s := range codeTools {
 		props := M{}
 		required := append([]string{"project"}, strings.Fields(s.fields)...)

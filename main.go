@@ -118,6 +118,9 @@ func runAs(op string, a M, actor string) any {
 	lock.Lock()
 	defer lock.Unlock()
 	id := str(a["project"])
+	if strings.HasSuffix(op, "_inbox") {
+		return inbox(op, a, actor)
+	}
 	if op == "add_by_code" || op == "move_by_code" || op == "delete_by_code" {
 		return editStructure(op, id, a, actor)
 	}
@@ -423,10 +426,20 @@ func projectAllowed(op string, q M, scope string) bool {
 	case "list_projects", "project_index", "list_fields", "get_field_definition":
 		return true
 	}
+	if op == "list_inbox" {
+		_, ok := q["project"]
+		return !ok || str(q["project"]) == scope
+	}
+	if v, ok := q["to_project"]; ok && str(v) != scope {
+		return false
+	}
 	return str(q["project"]) == scope
 }
 func scopedRun(op string, q M, actor, scope string) any {
 	check(projectAllowed(op, q, scope), "密钥未授权此工程")
+	if scope != "" && op == "list_inbox" {
+		return runAs(op, M{"project": scope, "since": q["since"]}, actor)
+	}
 	if scope != "" && (op == "list_projects" || op == "project_index") {
 		out := []M{}
 		for _, item := range runAs("project_index", M{}, actor).([]M) {
