@@ -1,0 +1,117 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type localAI struct {
+	Port    int
+	Enabled bool
+	server  *http.Server
+	issue   string
+}
+
+func (a *localAI) stop() {
+	if a.server != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+		defer cancel()
+		a.server.Shutdown(ctx)
+		a.server = nil
+	}
+}
+func (a *localAI) start() {
+	a.stop()
+	a.issue = ""
+	if !a.Enabled {
+		return
+	}
+	if a.Port < 1024 || a.Port > 65535 || a.Port == 8766 {
+		a.issue = "端口无效"
+		return
+	}
+	port := strconv.Itoa(a.Port)
+	l, e := net.Listen("tcp4", "127.0.0.1:"+port)
+	if e != nil {
+		a.issue = "端口不可用，请勿连接此地址。可更改端口或关闭旧版后重试。 " + e.Error()
+		return
+	}
+	a.server = &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if (r.Host != "127.0.0.1:"+port && r.Host != "localhost:"+port) || r.Header.Get("Origin") != "" || r.URL.Path == "/" {
+			http.Error(w, "AI API only", 403)
+			return
+		}
+		dispatch(w, r, false, false)
+	})}
+	go a.server.Serve(l)
+}
+
+type nativeRequest struct {
+	ID           int
+	Action, Body string
+}
+
+func (a *localAI) reply(req nativeRequest) (res M) {
+	res = M{"id": req.ID}
+	defer func() {
+		if e := recover(); e != nil {
+			res["error"] = fmt.Sprint(e)
+		}
+	}()
+	var q M
+	d := json.NewDecoder(strings.NewReader(req.Body))
+	d.UseNumber()
+	check(d.Decode(&q) == nil && q != nil, "请求格式错误")
+	switch req.Action {
+	case "folders", "write_export":
+		res["result"] = localFiles(req.Action, q)
+	case "remote":
+		res["result"] = remote.control(q)
+	case "activity":
+		res["result"] = recentCalls()
+	case "ai":
+		if q["action"] == "apply" {
+			port, e := strconv.Atoi(fmt.Sprint(q["port"]))
+			check(e == nil && port >= 1024 && port <= 65535 && port != 8766, "端口须为 1024–65535，8766 留给远程服务")
+			b, _ := json.Marshal(localAI{Port: port, Enabled: q["enabled"] == true})
+			check(os.WriteFile("wex-ai.json", b, 0600) == nil, "无法保存设置")
+			json.Unmarshal(b, a)
+			a.start()
+		}
+		res["result"] = M{"port": a.Port, "active": a.server != nil, "issue": a.issue}
+	default:
+		res["result"] = run(req.Action, q)
+	}
+	return
+}
+func desktopSession(in io.Reader, out io.Writer) {
+	a := localAI{Port: 8765, Enabled: true}
+	if b, e := os.ReadFile("wex-ai.json"); e == nil {
+		if json.Unmarshal(b, &a) != nil {
+			a = localAI{Port: 8765}
+		}
+	}
+	a.start()
+	defer a.stop()
+	reader := bufio.NewReader(in)
+	if prefix, _ := reader.Peek(3); string(prefix) == "\xef\xbb\xbf" {
+		reader.Discard(3)
+	}
+	in = reader
+	d, enc := json.NewDecoder(in), json.NewEncoder(out)
+	for {
+		var req nativeRequest
+		if d.Decode(&req) != nil || enc.Encode(a.reply(req)) != nil {
+			return
+		}
+	}
+}

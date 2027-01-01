@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <meta name="viewport" content="width=device-width,initial-scale=1" /><meta
     charset="utf-8"
-  /><title>WEX Grid 0.5.0 · 工程设计</title>
+  /><title>WEX Grid 0.6.0 · 工程设计</title>
   <style>
     * {
       box-sizing: border-box;
@@ -1206,7 +1206,7 @@
   <div id="home">
     <nav>
       <div class="wrap">
-        <b><i>⊞</i> WEX Grid 0.5.0</b><span>工程工作台</span
+        <b><i>⊞</i> WEX Grid 0.6.0</b><span>工程工作台</span
         ><small id="homeMode"></small
         ><button id="resume" hidden>继续编辑 →</button>
       </div>
@@ -1270,7 +1270,8 @@
         </button>
       </div>
       <section>
-        <button id="crossDemo">跨层连线示例 ↗</button
+        <button id="wexDemo">WEx 个人终端 · 五层架构 ↗</button
+        ><button id="crossDemo">跨层连线示例 ↗</button
         ><button id="template">＋ 从个人终端示例开始</button>
         <h2>我的工程 <small id="total"></small></h2>
         <input
@@ -1283,13 +1284,44 @@
       <p id="homeText"></p>
     </div>
   </div>
+  <dialog id="camera" style="margin: 8vh 2vw auto auto">
+    <b>视角 · 也可右键拖动画布，Shift 微调</b>
+    <p>
+      水平 <input id="yaw" type="range" min="-60" max="60" /><output
+        id="yawValue"
+      ></output>
+    </p>
+    <p>
+      俯角 <input id="pitch" type="range" min="15" max="90" /><output
+        id="pitchValue"
+      ></output>
+    </p>
+    <button onclick="rotateView(-30, 35)">左斜</button
+    ><button onclick="rotateView(30, 35)">右斜</button
+    ><button onclick="rotateView(0, 90)">俯视</button
+    ><button onclick="$('camera').close()">完成</button>
+  </dialog>
   <dialog id="aiInfo">
     <section>
       <b>AI 连接与访问记录</b
       ><button onclick="$('aiInfo').close()">关闭</button>
     </section>
-    <p>本机 MCP　http://127.0.0.1:8765/mcp</p>
-    <p>HTTP　http://127.0.0.1:8765/api/工具名</p>
+    <div id="aiSettings" hidden>
+      本机端口
+      <input
+        type="number"
+        id="aiPort"
+        min="1024"
+        max="65535"
+        style="width: 95px"
+      /><button id="aiStart">启用 / 应用</button
+      ><button id="aiStop">关闭本机接口</button>
+      <p id="aiIssue" style="color: #ac452b; overflow-wrap: anywhere"></p>
+    </div>
+    <div id="addresses">
+      <p>本机 MCP　http://127.0.0.1:8765/mcp</p>
+      <p>HTTP　http://127.0.0.1:8765/api/工具名</p>
+    </div>
     <button onclick="$('remoteButton').click()">Tailscale 设备与权限</button>
     <p>
       最近 10
@@ -1374,7 +1406,7 @@
     <div id="choices"></div>
   </dialog>
   <header>
-    <button id="homeBtn" title="工程首页">▦ 工程首页 · 0.5.0</button>　<select
+    <button id="homeBtn" title="工程首页">▦ 工程首页 · 0.6.0</button>　<select
       id="projects"
     ></select
     ><button id="new">＋ 工程</button><span id="msg"></span
@@ -1701,7 +1733,8 @@
           value="23"
           id="depth"
       /></label>
-      <button id="resetCamera">复位</button>
+      <button id="adjust" onclick="$('camera').showModal()">视角</button
+      ><button id="resetCamera">复位</button>
     </div>
     <select id="lines" aria-label="连线">
       <option value="all">全部连线</option>
@@ -1953,7 +1986,27 @@
         true,
       );
     }
+    const desktop = document.documentElement.hasAttribute("data-desktop");
+    const pending = new Map();
+    let ticket = 0;
+    if (desktop)
+      window.chrome.webview.addEventListener("message", (e) => {
+        const m = parseData(e.data),
+          cb = pending.get(m.id);
+        if (!cb) return;
+        pending.delete(m.id);
+        if (m.error) cb.reject(Error(m.error));
+        else cb.resolve(m.result);
+      });
     async function api(action, args = {}) {
+      if (desktop)
+        return new Promise((resolve, reject) => {
+          const id = ++ticket;
+          pending.set(id, { resolve, reject });
+          window.chrome.webview.postMessage(
+            JSON.stringify({ id, action, body: json(args) }),
+          );
+        });
       const r = await fetch("/api/" + action, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Grid-UI": "1" },
@@ -3261,7 +3314,7 @@
       canvas.classList.toggle("spatial", on);
       canvas.classList.toggle("editMap", activeMode === "atlas");
       $("lens").hidden = $("mapKey").hidden = !on;
-      $("depthLabel").hidden = activeMode === "atlas";
+      $("adjust").hidden = $("depthLabel").hidden = activeMode === "atlas";
       for (const id of ["multi", "layoutMode", "lines"]) $(id).hidden = on;
       $("snap").parentElement.hidden = on && activeMode !== "atlas";
       for (const b of $("angles").children) {
@@ -3280,8 +3333,22 @@
         graph();
         fit();
       };
+    const viewAngles = { iso: [28, 35], stack: [10, 42] };
+    function rotateView(a, b) {
+      if (!viewAngles[activeMode]) return;
+      viewAngles[activeMode] = [
+        Math.max(-60, Math.min(60, Math.round(a))),
+        Math.max(15, Math.min(90, Math.round(b))),
+      ];
+      graph();
+      fit();
+    }
+    for (const id of ["yaw", "pitch"])
+      $(id).oninput = () => rotateView(+$("yaw").value, +$("pitch").value);
     $("resetCamera").onclick = () => {
       if (!checkDraft()) return;
+      if (viewAngles[activeMode])
+        viewAngles[activeMode] = activeMode === "iso" ? [28, 35] : [10, 42];
       muted.clear();
       $("apart").value = 84;
       $("depth").value = 23;
@@ -3368,12 +3435,18 @@
     function architecture() {
       const flat = activeMode === "atlas",
         iso = activeMode === "iso";
-      const [xx, xy, yx, yy] = flat
-        ? [1, 0, 0, 1]
-        : iso
-          ? [0.96, 0.205, -0.66, 0.56]
-          : [1, 0, -0.36, 0.64];
-      const thickness = flat ? 0 : +$("depth").value,
+      const [yaw, pitch] = viewAngles[activeMode] || [0, 90];
+      $("yaw").value = yaw;
+      $("pitch").value = pitch;
+      $("yawValue").value = yaw + "°";
+      $("pitchValue").value = pitch + "°";
+      const angle = (yaw * Math.PI) / 180,
+        elevation = (pitch * Math.PI) / 180,
+        xx = Math.cos(angle),
+        yx = -Math.sin(angle),
+        xy = -yx * Math.sin(elevation),
+        yy = xx * Math.sin(elevation);
+      const thickness = flat ? 0 : +$("depth").value * Math.cos(elevation),
         gap = +$("apart").value;
       const rows = sheets(),
         byLayer = new Map(),
@@ -3439,18 +3512,18 @@
         g.h = Math.max(bb.h + 80, 138);
         g.left = bb.x - 47;
         g.back = bb.y - 40;
-        g.width = g.w * xx - g.h * yx;
-        g.height = g.h * yy + g.w * xy;
+        g.width = g.w * xx + g.h * Math.abs(yx);
+        g.height = g.h * yy + g.w * Math.abs(xy);
         widest = Math.max(widest, g.width);
       }
       planes.forEach((g, i) => (g.rank = i));
       const locked = drag?.kind === "mapMove" ? drag.slots : null;
       planSlots = new Map();
       for (const g of planes) {
-        const X = (widest - g.width) / 2 - g.h * yx,
+        const X = (widest - g.width) / 2 - g.h * Math.min(0, yx),
           Y = top + thickness + 28;
         g.ox = X - g.left * xx - g.back * yx;
-        g.oy = Y - g.left * xy - g.back * yy;
+        g.oy = Y - g.w * Math.min(0, xy) - g.left * xy - g.back * yy;
         if (locked?.has(g.id)) Object.assign(g, locked.get(g.id));
         planSlots.set(g.id, { ox: g.ox, oy: g.oy });
         g.point = (u, v, h = 0) => [
@@ -3570,7 +3643,9 @@
         return (
           (t
             ? poly([D, C, low(C), low(D)], front) +
-              poly([B, C, low(C), low(B)], side)
+              (yaw < 0
+                ? poly([A, D, low(D), low(A)], side)
+                : poly([B, C, low(C), low(B)], side))
             : "") + poly([A, B, C, D], fill, stroke, "topface")
         );
       }
@@ -3620,7 +3695,9 @@
           );
         for (const o of [
           ...g.boards,
-          ...g.cells.sort((a, b) => a.r.y - b.r.y || a.r.x - b.r.x),
+          ...g.cells.sort(
+            (a, b) => yy * (a.r.y - b.r.y) + xy * (a.r.x - b.r.x),
+          ),
         ]) {
           const { r, a, depth, k } = o,
             id = a.id,
@@ -3637,10 +3714,13 @@
           const pt = g.point(r.x, r.y, depth),
             end = g.point(r.x + r.w, r.y + r.h, depth);
           frames[id] = {
-            x: pt[0] + r.h * yx,
-            y: pt[1],
-            w: r.w * xx - r.h * yx,
-            h: end[1] - pt[1] + (board ? depths.board : thickness),
+            x: pt[0] + r.h * Math.min(0, yx),
+            y: pt[1] + r.w * Math.min(0, xy),
+            w: r.w * xx + r.h * Math.abs(yx),
+            h:
+              r.h * yy +
+              r.w * Math.abs(xy) +
+              (board ? depths.board : thickness),
           };
           const opacity = dim && !focus.has(id) ? 0.28 : 1;
           layers.push(
@@ -3672,7 +3752,7 @@
               '<g transform="translate(' +
                 pos.join(" ") +
                 ") rotate(" +
-                (iso ? 12 : 0) +
+                (Math.atan2(xy, xx) * 180) / Math.PI +
                 ')">' +
                 label(
                   [0, 0],
@@ -3981,6 +4061,101 @@
       }
       graph();
     }
+    $("wexDemo").onclick = () => {
+      const previous = p,
+        draft = {
+          name: "WEx 个人服务终端 · 架构草案",
+          description:
+            "示意工程，用于检查跨层依赖和职责分配。文件路径和设计均为示例。",
+          canvasLayers: [
+            "用户交互",
+            "请求接入",
+            "任务编排",
+            "能力服务",
+            "基础设施",
+          ].map((name, i) => ({ id: "s" + (i + 1), name })),
+          blocks: [],
+          cells: [],
+          layout: {},
+        };
+      const groups = [
+        "对话窗口 消息输入 消息列表 附件预览 发送请求",
+        "任务中心 任务列表 进度展示 结果卡片 取消操作",
+        "设置面板 账户设置 模型选择 权限展示 保存选项",
+        "会话网关 请求解析 会话识别 输入校验 消息转发",
+        "任务接口 状态查询 进度订阅 结果读取 取消请求",
+        "配置接口 选项读取 变更校验 权限检查 配置提交",
+        "对话编排 上下文构建 提示组合 能力选择 响应合并",
+        "执行调度 任务登记 优先队列 执行器 重试策略",
+        "策略管理 身份校验 授权判断 确认流程 策略更新",
+        "模型服务 模型注册 参数映射 推理调用 流式响应",
+        "工具服务 工具清单 参数检查 工具执行 结果转换",
+        "记忆服务 历史检索 内容摘要 关联索引 记忆写入",
+        "网络通信 连接管理 请求封装 超时控制 响应解码",
+        "本地存储 数据连接 会话读写 任务读写 配置读写",
+        "运行保障 日志写入 指标采集 错误报告 密钥读取",
+      ];
+      const links = {
+        A004: "D001",
+        A002: "D004",
+        B001: "E001",
+        B004: "E004",
+        C004: "F004",
+        D004: "G001",
+        D002: "I001",
+        E001: "H001",
+        E004: "H003",
+        F003: "I002",
+        F004: "I004",
+        G001: "L001",
+        G003: "J003 K003",
+        H003: "K003",
+        I004: "N004",
+        J003: "M002 O004",
+        K003: "O001",
+        L001: "N002",
+        L004: "N002",
+      };
+      groups.forEach((row, i) => {
+        const [name, ...names] = row.split(" "),
+          k = String.fromCharCode(65 + i),
+          n = Math.floor(i / 3),
+          layer = "s" + (n + 1),
+          bx = (i % 3) * 630,
+          by = n * 490;
+        draft.blocks.push({
+          id: k,
+          name,
+          description: "负责" + names.join("、"),
+        });
+        draft.layout[k] = {
+          x: bx,
+          y: by,
+          tint: i % 5,
+          canvas: { layer, x: bx, y: 0 },
+        };
+        names.forEach((title, j) => {
+          const id = k + "00" + (j + 1),
+            x = bx + 30 + (j % 2) * 286,
+            y = 80 + Math.floor(j / 2) * 155;
+          draft.cells.push({
+            id,
+            name: title,
+            file: "src/" + k + "/" + id + ".ts",
+            requirements: "为" + name + "提供" + title + "功能。",
+            dependencies: links[id]?.split(" ") || [],
+          });
+          draft.layout[id] = {
+            x,
+            y: y + by,
+            canvas: { layer, board: k, x, y },
+          };
+        });
+      });
+      mergeFiles([draft], true);
+      if (p !== previous && p?.name === draft.name && !homeOpen())
+        setMode("iso");
+    };
     $("crossDemo").onclick = () => {
       const previous = p;
       const draft = {
@@ -4462,8 +4637,9 @@
       }
     }
     const localFiles =
-      location.protocol === "http:" &&
-      ["127.0.0.1:8765", "localhost:8765"].includes(location.host);
+      desktop ||
+      (location.protocol === "http:" &&
+        ["127.0.0.1:8765", "localhost:8765"].includes(location.host));
     $("folderButton").hidden = !localFiles;
     async function directoryAction(action, field) {
       try {
@@ -6164,6 +6340,10 @@
       menu(id || "画布操作", options);
     }
     canvas.oncontextmenu = (e) => {
+      if (Date.now() < suppressUntil) {
+        e.preventDefault();
+        return;
+      }
       if (spatial()) {
         e.preventDefault();
         const id = e.target.closest("[data-id]")?.dataset.id;
@@ -6203,7 +6383,23 @@
       if (!e.target.closest("[data-id],.edge")) popup(e);
     };
     let lastPress = {};
+    let turning = null,
+      suppressUntil = 0;
+    canvas.addEventListener("lostpointercapture", () => {
+      turning = null;
+    });
     canvas.onpointerdown = (e) => {
+      if (
+        e.button === 2 &&
+        viewAngles[activeMode] &&
+        p &&
+        !drag &&
+        !e.target.closest("footer,#trail")
+      ) {
+        turning = [e.clientX, e.clientY, ...viewAngles[activeMode]];
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
       if (
         !p ||
         e.button !== 0 ||
@@ -6337,6 +6533,15 @@
       ]);
     };
     canvas.onpointermove = (e) => {
+      if (turning) {
+        const [x, y, a, b] = turning,
+          k = e.shiftKey ? 0.05 : 0.3;
+        if (Math.abs(x - e.clientX) + Math.abs(y - e.clientY) > 3) {
+          suppressUntil = Date.now() + 500;
+          rotateView(a + (e.clientX - x) * k, b + (y - e.clientY) * k);
+        }
+        return;
+      }
       if (!drag) return;
       const dx = e.clientX - drag.X,
         dy = e.clientY - drag.Y;
@@ -6426,6 +6631,10 @@
       }
     };
     canvas.onpointerup = (e) => {
+      if (turning) {
+        turning = null;
+        return;
+      }
       const d = drag;
       if (!d) return;
       drag = null;
@@ -6513,15 +6722,17 @@
     });
 
     window.onbeforeunload = (e) => {
+      if (desktop) return;
       if (dirty) {
         e.preventDefault();
         e.returnValue = true;
       }
     };
     const offline =
-        document.documentElement.hasAttribute("data-preview") ||
-        location.protocol === "file:" ||
-        location.protocol === "about:",
+        !desktop &&
+        (document.documentElement.hasAttribute("data-preview") ||
+          location.protocol === "file:" ||
+          location.protocol === "about:"),
       isBlock = (id) => /^[A-Z]+$/.test(id);
     const matches = (target, code) =>
       target === "*" ||
@@ -7010,7 +7221,9 @@
 
     const remoteBox = $("remoteBox");
     const localUI =
-      !offline && ["127.0.0.1:8765", "localhost:8765"].includes(location.host);
+      desktop ||
+      (!offline &&
+        ["127.0.0.1:8765", "localhost:8765"].includes(location.host));
     $("remoteButton").hidden = !localUI;
     if (document.documentElement.dataset.readonly) {
       $("save").disabled = true;
@@ -7123,15 +7336,47 @@
       draw();
       message("离线模式");
     }
+    if (desktop) {
+      $("aiSettings").hidden = false;
+      for (const id of ["aiStart", "aiStop"])
+        $(id).onclick = async () => {
+          try {
+            await api("ai", {
+              action: "apply",
+              enabled: id === "aiStart",
+              port: $("aiPort").value,
+            });
+            await refreshAI();
+          } catch (e) {
+            alert(e.message);
+          }
+        };
+    }
     async function refreshAI() {
       if (!localUI) return;
       try {
-        const [calls, state] = await Promise.all([
+        const [calls, state, ai] = await Promise.all([
           api("activity"),
           api("remote", { action: "status" }),
+          desktop ? api("ai") : { active: true },
         ]);
+        if (desktop) {
+          if (!$("aiPort").value) $("aiPort").value = ai.port;
+          $("aiIssue").textContent = ai.issue || "";
+          $("addresses").innerText = ai.active
+            ? "MCP  http://127.0.0.1:" +
+              ai.port +
+              "/mcp\nHTTP  http://127.0.0.1:" +
+              ai.port +
+              "/api/工具名"
+            : "本机 AI 接口未运行，工程编辑可正常使用";
+        }
         $("health").textContent =
-          "● 本机服务可用 · " +
+          (ai.active
+            ? "● 本机服务可用 · "
+            : ai.issue
+              ? "⚠ 本机端口不可用 · "
+              : "○ 本机 AI 已关闭 · ") +
           (calls.length ? "最近调用 " + calls[0].tool : "暂无外部工具调用") +
           " · " +
           (state.url ? "远程已开启" : "远程关闭");
@@ -7151,7 +7396,7 @@
             )
             .join("\n") || "本次启动后暂无记录";
       } catch {
-        $("health").textContent = "本机服务不可用，请检查 Start.cmd";
+        $("health").textContent = "后台服务不可用，请尝试重新启动工作台";
         $("historyList").textContent = "暂时无法读取";
       }
     }

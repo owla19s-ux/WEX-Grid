@@ -341,6 +341,15 @@ func main() {
 			os.Exit(1)
 		}
 	}()
+	if strings.EqualFold(filepath.Base(os.Args[0]), "GridCore.exe") && (len(os.Args) < 2 || os.Args[1] != "--desktop") {
+		startupError("请从桌面快捷方式启动 WEX-Grid。")
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "--desktop" {
+		initPaths()
+		desktopSession(os.Stdin, os.Stdout)
+		return
+	}
 	stop := len(os.Args) > 1 && os.Args[1] == "--stop"
 	ln, err := net.Listen("tcp4", "127.0.0.1:8765")
 	if err != nil {

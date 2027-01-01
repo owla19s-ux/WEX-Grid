@@ -1,4 +1,11 @@
-# WEX-Grid 0.5.0 · 网页预览
+# WEX-Grid 0.6.0 · Windows x64 安装版
+
+安装需要 .NET Framework 4.8 和 [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。安装程序未签名，安装到当前用户的 %LOCALAPPDATA%\Programs\WEX-Grid。升级或卸载前先从托盘退出。卸载保留目录设置和用户工程。源码构建见 desktop/build.ps1。
+
+- 从桌面或开始菜单打开。关窗后留在托盘，双击恢复，右键可管理服务或完全退出。工程默认保存在 %USERPROFILE%\WEX-Grid-Data\Projects，输出在同级 Exports。旧版自定义路径需在目录设置中重新指定。避免两个版本同时写同一工程。
+- 工作台通过子进程标准输入输出通信。本机 AI 默认使用 127.0.0.1:8765，接受无 Origin 的本机客户端请求。首页的 AI 设置可关闭或换端口，修改后同步更新客户端。端口冲突不会终止旧进程，也不会阻止桌面编辑。Tailscale 单独控制。
+- 首页可打开 WEx 五层架构示例。堆叠、斜视可点击“视角”调整或右键拖动，Shift 微调。平铺用于编辑位置。示例为虚拟设计，保存后才成为独立工程。
+
 [工作台操作指南](docs/workbench.md)
 
 [场景切换、字段目录和按需输出](docs/scenarios.md) · [150 条候选字段](docs/field-system-v0.1.md)
@@ -12,7 +19,7 @@
 
 [目录设置、升级和五项施工准备检查](docs/delivery.md)
 
-## 启动与保存
+## 旧版便携包启动与保存（不适用于 0.6 安装版）
 
 1. 将压缩包完整解压到本机可写目录，双击 Start.cmd。首次启动默认在用户主目录的 WEX-Grid-Data 下分别建立 Projects 和 Exports。程序未签名。
 2. 浏览器打开 http://127.0.0.1:8765 。从顶部直接新建层级、板块或格子，也可批量创建，板块和格子允许稍后命名。在右侧填写路径、需求和实现说明，选择依赖文件。箭头从当前文件指向依赖项。
