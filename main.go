@@ -76,6 +76,14 @@ func valid(p M) {
 			}
 		}
 	}
+	for _, item := range arr(p["blocks"]) {
+		b := obj(item)
+		if v, ok := b["relations"]; ok {
+			for target, label := range obj(v) {
+				check(block.MatchString(target) && ids[target] && target != b["id"] && str(label) != "", "无效板块关系 "+target)
+			}
+		}
+	}
 	validateRules(p, ids)
 	if l, ok := p["layout"]; ok {
 		for id, v := range obj(l) {
@@ -190,7 +198,7 @@ func save(id string, p M) M {
 func mcp(q M) any {
 	switch q["method"] {
 	case "initialize":
-		return M{"protocolVersion": "2025-03-26", "capabilities": M{"tools": M{}}, "serverInfo": M{"name": "WEX-Grid", "version": "0.2.0"}}
+		return M{"protocolVersion": "2025-03-26", "capabilities": M{"tools": M{}}, "serverInfo": M{"name": "WEX-Grid", "version": "0.3.0"}}
 	case "ping":
 		return M{}
 	case "tools/list":
@@ -284,7 +292,13 @@ func dispatch(w http.ResponseWriter, r *http.Request, external, readOnly bool) {
 			w.WriteHeader(202)
 			return
 		}
-		enc.Encode(M{"jsonrpc": "2.0", "id": q["id"], "result": mcp(q)})
+		result := mcp(q)
+		if q["method"] == "tools/call" {
+			params := obj(q["params"])
+			args, _ := params["arguments"].(M)
+			recordCall(r, "MCP", str(params["name"]), args, external)
+		}
+		enc.Encode(M{"jsonrpc": "2.0", "id": q["id"], "result": result})
 		return
 	}
 	check(strings.HasPrefix(r.URL.Path, "/api/"), "未知地址")
@@ -297,9 +311,13 @@ func dispatch(w http.ResponseWriter, r *http.Request, external, readOnly bool) {
 		enc.Encode(localFiles(op, q))
 		return
 	}
-	if op == "remote" {
+	if op == "remote" || op == "activity" {
 		if external || r.Header.Get("Origin") != "http://"+r.Host {
 			http.Error(w, "Forbidden", 403)
+			return
+		}
+		if op == "activity" {
+			enc.Encode(recentCalls())
 			return
 		}
 		enc.Encode(remote.control(q))
@@ -310,7 +328,9 @@ func dispatch(w http.ResponseWriter, r *http.Request, external, readOnly bool) {
 		enc.Encode(M{"error": "此设备只有读取权限"})
 		return
 	}
-	enc.Encode(run(op, q))
+	result := run(op, q)
+	recordCall(r, "HTTP", op, q, external)
+	enc.Encode(result)
 }
 func main() {
 	initPaths()

@@ -31,3 +31,9 @@ func pickDirectory() string {
 	check(e == nil, "无法打开目录选择器，请手动输入路径")
 	return strings.TrimSpace(string(b))
 }
+
+func openDirectory(path string) {
+	cmd := exec.Command("explorer.exe", path)
+	check(cmd.Start() == nil, "无法打开资源管理器")
+	go cmd.Wait()
+}

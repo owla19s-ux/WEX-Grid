@@ -135,6 +135,12 @@ func localFiles(op string, q M) any {
 	}
 	lock.Lock()
 	defer lock.Unlock()
+	if q["action"] == "open" {
+		path := map[string]string{"install": install, "projects": paths.Projects, "exports": paths.Exports}[str(q["folder"])]
+		check(path != "", "请选择已生效的目录")
+		openDirectory(path)
+		return M{"opened": true}
+	}
 	next := paths
 	if q["action"] == "save" {
 		next = prepare(folders{str(q["projects"]), str(q["exports"])})

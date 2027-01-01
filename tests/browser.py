@@ -35,8 +35,55 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         t.set_default_timeout(5000)
         t.on('dialog',lambda d:d.accept('New project') if d.type=='prompt' else d.accept())
         t.goto(url)
+        errors=[]
+        t.on('pageerror',lambda e:errors.append(str(e)))
+        t.wait_for_function("document.querySelector('#health').textContent.includes('可用')")
+        t.screenshot(path='/tmp/entry.png')
+        t.click('#homeDirs')
+        t.wait_for_function("!!document.querySelector('#outputDir').value")
+        t.click('#folderBox button:text("关闭")')
+        t.click('#homeAI')
+        t.wait_for_selector('#historyList')
+        t.click('#aiInfo button:text("关闭")')
+        t.click('#template')
+        t.wait_for_selector('.layer[data-id=C]')
+        t.screenshot(path='/tmp/layers.png')
+        t.dblclick('.layer[data-id=C] strong')
+        assert t.locator('.layer').count()==2
+        pos=t.locator('.layer[data-id=CA]').bounding_box()
+        t.mouse.move(pos['x']+28,pos['y']+25)
+        t.mouse.down()
+        t.mouse.move(pos['x']+45,pos['y']+65,steps=6)
+        t.mouse.up()
+        cy=t.evaluate("p.layout.CA.level.y")
+        assert cy>0
+        t.click('#undo')
+        assert t.evaluate("activeMode==='level'&&scope==='C'")
+        t.click('#redo')
+        t.click('.layer[data-id=CA] .foot')
+        t.click('.layer[data-id=CA001]')
+        assert 'CA001' in t.inner_text('#detail')
+        t.screenshot(path='/tmp/filedesign.png')
+        t.click('#save')
+        t.wait_for_function('!dirty')
+        current=t.evaluate("key")
+        request=urllib.request.Request(url+'/api/get_design',json.dumps(dict(project=current,code='CA001')).encode(),{'Content-Type':'application/json'})
+        design=json.load(urllib.request.urlopen(request))
+        assert [x['id'] for x in design['parents']]==['C','CA']
+        assert design['constraints'][0]['id']=='R1' and 'layout' not in design['project']
+        assert design['main']['links']['CA002']['target']=='resolve(id)'
+        assert [x['id'] for x in design['dependencies']]==['CA002','D001']
+        t.click('#homeBtn')
+        t.click('#homeAI')
+        t.wait_for_function("document.querySelector('#historyList').textContent.includes('get_design')")
+        t.click('#aiInfo button:text("关闭")')
+        t.click(f'[data-key={current}] .openProject')
+        t.click('.layer[data-id=C] .foot')
+        assert t.evaluate("frames.CA.y")==cy
+        t.click('#homeBtn')
         t.click('[data-key=demo] .openProject')
-        t.wait_for_selector('.card')
+        t.wait_for_selector('.layer')
+        t.select_option('#viewMode','all')
         # Pause one poll while the user switches projects.
         t.evaluate("""()=>{const orig=window.fetch;window.fetch=async(...args)=>{
             if(args[0]==='/api/project_revision'){
@@ -46,6 +93,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         t.select_option('#projects','other')
         t.evaluate('release()')
         t.wait_for_function("key==='other'&&!busy")
+        t.select_option("#viewMode","all")
         t.click('.card[data-id="AB002"]')
         assert '依赖文件' in t.inner_text('#readyStatus')
         t.fill('#requirements','changed')
@@ -89,6 +137,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         t.wait_for_function("document.getElementById('projectDir').value.length>0")
         assert pathlib.Path(t.input_value('#projectDir'))==projects
         t.click('#folderBox button:text("关闭")')
+        t.select_option('#viewMode','all')
         t.click('#emptyAction')
         t.fill('#titleInput','身份服务')
         t.click('#makeSubmit')
@@ -151,7 +200,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         t.click('#homeBtn')
         t.fill('#searchHome','New project')
         t.click('.openProject')
-        t.wait_for_selector('.card')
+        t.wait_for_selector('.layer')
+        t.select_option('#viewMode','all')
         assert t.evaluate('p.constraints[0].content')=='使用本地数据'
         assert t.evaluate('p.cells[0].links.A002.target')=='register()'
         assert t.evaluate("""()=>{
@@ -165,6 +215,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
           verify(p);
           return true
         }""")
+        assert not errors,errors
         browser.close()
     finally:
         server.terminate()

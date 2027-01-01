@@ -101,6 +101,9 @@ func (v view) pick(t M, owner string) M {
 			out[f.Key] = val
 		}
 	}
+	if owner == "block" && t["relations"] != nil {
+		out["relations"] = t["relations"]
+	}
 	if owner == "file" {
 		for _, name := range []string{"task", "record"} {
 			if sub, ok := t[name].(M); ok {

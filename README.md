@@ -1,4 +1,4 @@
-# WEX-Grid · Windows x64 试用版
+# WEX-Grid 0.3.0 · Windows x64 试用版
 [工作台操作指南](docs/workbench.md)
 
 [场景切换、字段目录和按需输出](docs/scenarios.md) · [150 条候选字段](docs/field-system-v0.1.md)
@@ -30,6 +30,7 @@ HTTP 客户端向 http://127.0.0.1:8765/api/工具名 发送 POST，Content-Type
 | 工具 | 请求体 |
 | --- | --- |
 | list_projects | {} |
+| get_design | {"project":"demo","code":"AB002"} 读取设计、上级说明、约束和关联 |
 | get_project | {"project":"demo"}，可加 "code":"AB002" 查询单项 |
 | save_project | {"data":{"name":"新工程","blocks":[],"cells":[]}} 新建 |
 

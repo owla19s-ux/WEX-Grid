@@ -123,6 +123,60 @@ func byCode(op string, a M) any {
 			result["context"] = v.context(p, code)
 		}
 		return result
+	case "get_design":
+		out := (view{}).context(p, code)
+		out["main"] = t
+		out["revision"] = rev(t)
+		refs, users := []M{}, []M{}
+		if cell.MatchString(code) {
+			out["readiness"] = readiness(t)
+			for _, d := range deps(t) {
+				refs = append(refs, brief(idx[str(d)]))
+			}
+			for _, raw := range arr(p["cells"]) {
+				a := obj(raw)
+				for _, d := range deps(a) {
+					if d == code {
+						r := brief(a)
+						if links, ok := a["links"].(M); ok && links[code] != nil {
+							r["contract"] = links[code]
+						}
+						users = append(users, r)
+					}
+				}
+			}
+		} else {
+			children := []M{}
+			for _, k := range []string{"blocks", "cells"} {
+				for _, raw := range arr(p[k]) {
+					a := obj(raw)
+					id := str(a["id"])
+					parent := strings.TrimRight(id, "0123456789")
+					if id == parent {
+						parent = id[:len(id)-1]
+					}
+					if parent == code {
+						children = append(children, brief(a))
+					}
+				}
+			}
+			out["children"] = children
+			for _, raw := range arr(p["blocks"]) {
+				a := obj(raw)
+				id := str(a["id"])
+				if rel, ok := t["relations"].(M); ok && rel[id] != nil {
+					refs = append(refs, brief(a))
+				}
+				if rel, ok := a["relations"].(M); ok && rel[code] != nil {
+					r := brief(a)
+					r["relation"] = rel[code]
+					users = append(users, r)
+				}
+			}
+		}
+		out["dependencies"] = refs
+		out["dependents"] = users
+		return out
 	case "export_task":
 		check(cell.MatchString(code), "请选择文件编码")
 		references, users := []M{}, []M{}
@@ -148,6 +202,7 @@ func byCode(op string, a M) any {
 }
 
 var codeTools = []struct{ name, desc, fields string }{
+	{"get_design", "按编码读取完整设计、上级说明、适用约束、直接依赖和反向引用，板块含直属子项。只读设计，非施工指令", "code"},
 	{"get_by_code", "按编码读取单项和版本", "code"},
 	{"update_by_code", "用 get_by_code 的 revision 局部替换字段，未提交字段保持不变", "code revision changes"},
 	{"get_block", "按板块编码读取全部下级设计和适用约束", "code"},

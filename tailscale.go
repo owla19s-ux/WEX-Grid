@@ -190,7 +190,7 @@ func (m *remoteAccess) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 func readable(op string) bool {
 	switch op {
-	case "list_fields", "get_field_definition", "list_projects", "get_project", "project_revision", "get_by_code", "get_block", "export_task", "list_constraints":
+	case "get_design", "list_fields", "get_field_definition", "list_projects", "get_project", "project_revision", "get_by_code", "get_block", "export_task", "list_constraints":
 		return true
 	}
 	return false

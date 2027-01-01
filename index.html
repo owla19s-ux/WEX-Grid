@@ -890,6 +890,90 @@
     #detail button.expand {
       float: right;
     }
+    #serviceRow,
+    #trail {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      overflow: auto;
+      white-space: nowrap;
+      padding: 10px;
+      background: white;
+      border: 1px solid #dde7eb;
+      border-radius: 12px;
+    }
+    #serviceRow {
+      margin: 20px 0;
+    }
+    #health {
+      color: #116c63;
+      margin-right: auto;
+    }
+    #trail {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      right: 10px;
+      z-index: 4;
+      padding: 5px;
+      background: #ffffffed;
+    }
+    #trail button {
+      font-size: 13px;
+      padding: 5px 9px;
+      border: none;
+      color: #146e62;
+    }
+    #trail:not([hidden]) ~ #hint {
+      top: auto;
+      bottom: 14px;
+      left: auto;
+      right: 12px;
+      max-width: 48%;
+    }
+    .layer {
+      background: white;
+      border: 1px solid #d3dfe7;
+      box-shadow: 0 6px 18px #24455910;
+    }
+    .layer code {
+      padding: 3px 8px;
+      border-radius: 5px;
+    }
+    .layer .caption {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      overflow: hidden;
+      color: #54687b;
+      font-size: 13px;
+      margin-top: 6px;
+      height: calc(100% - 80px);
+    }
+    .foot {
+      position: absolute;
+      bottom: 9px;
+      left: 14px;
+      right: 24px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #087567;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .layer .port {
+      top: 48%;
+    }
+    .design button {
+      white-space: normal;
+      text-align: left;
+      margin: 4px 0;
+      overflow-wrap: anywhere;
+    }
+    #historyList {
+      white-space: pre-wrap;
+      font-size: 13px;
+      line-height: 2;
+    }
   </style>
   <div id="home">
     <nav>
@@ -900,6 +984,22 @@
       </div>
     </nav>
     <div class="wrap">
+      <div id="serviceRow">
+        <small id="health">正在检查服务…</small
+        ><button
+          id="homeAI"
+          onclick="
+            refreshAI();
+            $('aiInfo').showModal();
+          "
+        >
+          AI 连接</button
+        ><button id="homeRemote" onclick="$('remoteButton').click()">
+          远程访问</button
+        ><button id="homeDirs" onclick="$('folderButton').click()">
+          目录设置
+        </button>
+      </div>
       <h1>自由格子工作台</h1>
       <div class="starts">
         <button id="startBlank">
@@ -942,6 +1042,7 @@
         </button>
       </div>
       <section>
+        <button id="template">＋ 从个人终端示例开始</button>
         <h2>我的工程 <small id="total"></small></h2>
         <input
           type="search"
@@ -953,6 +1054,21 @@
       <p id="homeText"></p>
     </div>
   </div>
+  <dialog id="aiInfo">
+    <section>
+      <b>AI 连接与访问记录</b
+      ><button onclick="$('aiInfo').close()">关闭</button>
+    </section>
+    <p>本机 MCP　http://127.0.0.1:8765/mcp</p>
+    <p>HTTP　http://127.0.0.1:8765/api/工具名</p>
+    <button onclick="$('remoteButton').click()">Tailscale 设备与权限</button>
+    <p>
+      最近 10
+      次成功的外部工具调用，重启后清空。来源为设备地址和协议，无法据此判断某个
+      AI 是否持续在线。
+    </p>
+    <pre id="historyList"></pre>
+  </dialog>
   <dialog id="createBox">
     <form id="make">
       <section>
@@ -1096,9 +1212,18 @@
     <section>
       <b>目录设置</b><button onclick="$('folderBox').close()">关闭</button>
     </section>
+    <section>
+      <button class="picker" onclick="directoryAction('open', 'install')">
+        打开安装目录</button
+      ><button class="picker" onclick="directoryAction('open', 'projects')">
+        打开当前数据目录</button
+      ><button class="picker" onclick="directoryAction('open', 'exports')">
+        打开当前输出目录
+      </button>
+    </section>
     <label>安装目录（只读）</label
     ><input style="width: 100%" id="installDir" readonly />
-    <label>工程目录</label>
+    <label>工程数据目录</label>
     <section>
       <input style="flex: 1" id="projectDir" /><button
         class="picker"
@@ -1154,7 +1279,8 @@
   <div id="tools">
     <button id="leftToggle" title="折叠工程结构">☰ 结构</button>
     <select id="viewMode" aria-label="视图">
-      <option value="all">全部展开</option>
+      <option value="level">分层架构</option>
+      <option value="all">全部板块</option>
       <option value="overview">工程总览</option>
       <option value="block">当前板块</option>
       <option value="local">局部关联</option>
@@ -1199,6 +1325,7 @@
       </div>
     </aside>
     <div id="canvas">
+      <div hidden id="trail"></div>
       <div id="world"></div>
       <small id="hint"></small>
       <div id="marquee" hidden></div>
@@ -1406,7 +1533,7 @@
     async function api(action, args = {}) {
       const r = await fetch("/api/" + action, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Grid-UI": "1" },
         body: json(args),
       });
       const a = parseData(await r.text());
@@ -1435,7 +1562,11 @@
       $("redo").disabled = !after.length;
     }
     function state() {
-      return { data: structuredClone(p), id: sel };
+      return {
+        data: structuredClone(p),
+        id: sel,
+        layer: activeMode === "level" ? scope : null,
+      };
     }
     function baseline() {
       before = [];
@@ -1472,8 +1603,8 @@
       sel = find(prev.id) ? prev.id : "";
       selection = new Set(sel ? [sel] : []);
       edge = null;
-      scope = "";
-      $("viewMode").value = activeMode = "all";
+      scope = prev.layer || "";
+      $("viewMode").value = activeMode = prev.layer == null ? "all" : "level";
       dirty = true;
       lastState = state();
       focusText = null;
@@ -1484,10 +1615,11 @@
     $("undo").onclick = () => restore(before, after);
     $("redo").onclick = () => restore(after, before);
     function resetUI() {
+      sel = "";
       selection.clear();
       edge = null;
       scope = "";
-      $("viewMode").value = activeMode = "all";
+      $("viewMode").value = activeMode = "level";
       $("treeSearch").value = "";
       $("multi").classList.remove("active");
       $("lines").value = "all";
@@ -1651,6 +1783,7 @@
       return p.layout[id];
     }
     function navigate(id) {
+      if (activeMode === "level") return enter(parent(id), id);
       if (!checkDraft()) return;
       if (activeMode === "block") {
         scope = isBlock(id) ? id : parent(id);
@@ -1689,7 +1822,301 @@
       choose(id);
       center(id);
     }
+    function enter(id, focus = id) {
+      if (!checkDraft()) return;
+      scope = id;
+      activeMode = $("viewMode").value = "level";
+      if (lastState) {
+        lastState.layer = id;
+        lastState.id = focus;
+      }
+      choose(focus);
+      fit();
+    }
+    function layerPos(id) {
+      const layout = blockLayout(id);
+      return (layout.level = { ...frames[id] });
+    }
+    function levelGraph() {
+      if (scope && !find(scope)) scope = "";
+      const kids = childrenMap(),
+        nodes = kids.get(scope) || [],
+        cols = Math.max(2, Math.ceil(Math.sqrt(nodes.length)));
+      const trail = $("trail");
+      trail.replaceChildren();
+      function action(text, fn) {
+        const b = document.createElement("button");
+        b.textContent = text;
+        b.onclick = fn;
+        trail.append(b);
+      }
+      if (scope) action("↑ 上层", () => enter(parent(scope), scope));
+      action(p.name, () => enter(""));
+      for (let i = 1; i <= scope.length; i++) {
+        const k = scope.slice(0, i);
+        action("› " + k + " " + find(k).name, () => enter(k));
+      }
+      action("＋ 板块", () => add(scope));
+      if (scope) action("＋ 文件", () => add(scope, true));
+      frames = {};
+      let slot = 0;
+      for (const { id } of nodes) {
+        const a = p.layout[id]?.level;
+        if (
+          a &&
+          [a.x, a.y, a.w, a.h].every(Number.isFinite) &&
+          a.w >= 240 &&
+          a.h >= 130
+        )
+          frames[id] = { ...a };
+      }
+      for (const { id } of nodes)
+        if (!frames[id]) {
+          let r;
+          do {
+            r = {
+              x: (slot % cols) * 355,
+              y: Math.floor(slot / cols) * 224,
+              w: 266,
+              h: 156,
+            };
+            slot++;
+          } while (
+            Object.values(frames).some(
+              (a) =>
+                r.x < a.x + a.w + 10 &&
+                r.x + r.w + 10 > a.x &&
+                r.y < a.y + a.h + 10 &&
+                r.y + r.h + 10 > a.y,
+            )
+          );
+          frames[id] = r;
+        }
+      visible = Object.keys(frames);
+      const paths = new Map();
+      function endpoint(k) {
+        while (k && !frames[k]) k = parent(k);
+        return k;
+      }
+      for (const t of all()) {
+        const u = endpoint(t.id);
+        if (!u) continue;
+        for (const dest of isBlock(t.id)
+          ? Object.keys(t.relations || {})
+          : depList(t)) {
+          const v = endpoint(dest);
+          if (
+            !v ||
+            u === v ||
+            $("lines").value === "none" ||
+            ($("lines").value === "focus" && u !== sel && v !== sel)
+          )
+            continue;
+          const k = u + "-" + v,
+            direct = u === t.id && v === dest;
+          if (!paths.has(k) || direct)
+            paths.set(k, {
+              u,
+              v,
+              direct,
+              title: t.relations?.[dest] || t.id + " → " + dest,
+            });
+        }
+      }
+      let html =
+        '<svg width="1" height="1" fill="none"><defs><marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#308879"/></marker></defs>';
+      for (const [k, { u, v, direct, title }] of paths) {
+        const a = frames[u],
+          b = frames[v],
+          dx = b.x + b.w / 2 - a.x - a.w / 2,
+          dy = b.y + b.h / 2 - a.y - a.h / 2;
+        const horizontal = Math.abs(dx) > Math.abs(dy),
+          sx = horizontal ? Math.sign(dx) : 0,
+          sy = horizontal ? 0 : Math.sign(dy);
+        const X = a.x + (a.w * (1 + sx)) / 2,
+          Y = a.y + (a.h * (1 + sy)) / 2,
+          U = b.x + (b.w * (1 - sx)) / 2,
+          V = b.y + (b.h * (1 - sy)) / 2;
+        const d =
+          "M" +
+          X +
+          " " +
+          Y +
+          " C" +
+          (X + sx * 54) +
+          " " +
+          (Y + sy * 54) +
+          " " +
+          (U - sx * 54) +
+          " " +
+          (V - sy * 54) +
+          " " +
+          U +
+          " " +
+          V;
+        html +=
+          '<path d="' +
+          d +
+          '" stroke="#308879" stroke-width="2" ' +
+          (direct ? "" : 'stroke-dasharray="5 4"') +
+          ' marker-end="url(#tip)"/><path class="edge" data-' +
+          (direct ? "link" : "rollup") +
+          '="' +
+          k +
+          '" d="' +
+          d +
+          '" stroke="transparent" stroke-width="16"><title>' +
+          esc(title) +
+          "</title></path>";
+        if (direct && isBlock(u))
+          html +=
+            '<text x="' +
+            (X + U) / 2 +
+            '" y="' +
+            ((Y + V) / 2 - 8) +
+            '" text-anchor="middle" fill="#236455" font-size="12">' +
+            esc(title.slice(0, 9)) +
+            "</text>";
+      }
+      html += '<path id="wire" stroke="#008a76" stroke-width="2"/></svg>';
+      for (const a of nodes) {
+        const id = a.id,
+          r = frames[id],
+          block = isBlock(id),
+          sub = kids.get(id) || [],
+          n = sub.filter((t) => isBlock(t.id)).length;
+        const [bg, stroke, ink] =
+          (Number.isInteger(p.layout[id]?.tint) &&
+            palette[p.layout[id]?.tint]) ||
+          palette[(id.charCodeAt(scope.length) + 1) % palette.length];
+        html +=
+          '<div class="card layer ' +
+          (selection.has(id) ? "active" : "") +
+          '" data-id="' +
+          id +
+          '" style="left:' +
+          r.x +
+          "px;top:" +
+          r.y +
+          "px;width:" +
+          r.w +
+          "px;height:" +
+          r.h +
+          "px;--ink:" +
+          ink +
+          ";border-top:4px solid " +
+          stroke +
+          '"><code style="background:' +
+          bg +
+          ";color:" +
+          ink +
+          '">' +
+          id +
+          "</code><span>" +
+          (block ? n + " 板块 · " + (sub.length - n) + " 文件" : "文件设计") +
+          "</span><strong>" +
+          esc(a.name) +
+          '</strong><div class="caption">' +
+          esc(
+            (block ? a.description : a.requirements || a.description) ||
+              "选中后填写说明",
+          ) +
+          '</div><div class="foot" data-op="' +
+          (block ? "enter" : "inspect") +
+          '">' +
+          (block ? "进入下一层 →" : esc(a.file || "编辑文件设计 →")) +
+          '</div><i class="port" title="拖到同类节点建立关系"></i><i class="corner">◢</i></div>';
+      }
+      world.innerHTML = html;
+      $("hint").textContent =
+        "第 " +
+        (scope.length + 1) +
+        " 层 · " +
+        nodes.length +
+        " 项 · " +
+        paths.size +
+        " 连线";
+      $("emptyCanvas").hidden = !!nodes.length;
+      $("emptyMessage").textContent = scope
+        ? "本层还没有内容，添加子板块或文件"
+        : "从第一个架构板块开始";
+      $("emptyAction").textContent = "＋ 新建板块";
+    }
+    function relation(u, v) {
+      if (!checkDraft()) return;
+      const a = find(u);
+      if (!a || !isBlock(v) || u === v) return;
+      const label = prompt(
+        "板块关系 " + u + " → " + v + "（清空可删除）",
+        a.relations?.[v] || "调用",
+      );
+      if (label === null) return;
+      if (label.trim()) (a.relations ??= {})[v] = label.trim();
+      else if (a.relations) delete a.relations[v];
+      change();
+      choose(u);
+    }
+    function designPanel(a) {
+      const id = a.id;
+      const box = document.createElement("div");
+      box.className = "design";
+      if (isBlock(id)) {
+        const b = document.createElement("button");
+        b.textContent = "进入 " + id + " 下一层 →";
+        b.className = "primary";
+        b.onclick = () => enter(id);
+        box.append(b);
+        const list = document.createElement("select");
+        list.add(new Option("＋ 关联其他板块…", ""));
+        for (const t of p.blocks)
+          if (t.id !== id) list.add(new Option(t.id + " " + t.name, t.id));
+        list.onchange = () => {
+          if (list.value) relation(id, list.value);
+          list.value = "";
+        };
+        box.append(list);
+      }
+      const d = document.createElement("details");
+      d.innerHTML = "<summary>上级说明与关联</summary>";
+      box.append(d);
+      function link(k, label) {
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.onclick = () => navigate(k);
+        d.append(b);
+      }
+      for (let k = parent(id); k; k = parent(k)) {
+        const t = find(k);
+        link(k, k + " " + t.name + " · " + (t.description || "暂无说明"));
+      }
+      for (const t of all()) {
+        const label = a.relations?.[t.id];
+        if (label) {
+          const b = document.createElement("button");
+          b.textContent = "编辑 " + label + " → " + t.id;
+          b.onclick = () => relation(id, t.id);
+          d.append(b);
+        }
+        if (label || depList(a).includes(t.id))
+          link(t.id, "→ " + t.id + " " + t.name);
+        if (t.relations?.[id] || depList(t).includes(id))
+          link(
+            t.id,
+            "← " + t.id + " " + t.name + " " + (t.relations?.[id] || ""),
+          );
+      }
+      panel.append(box);
+    }
     function graph() {
+      $("trail").hidden = activeMode !== "level";
+      $("layoutMode").querySelector("optgroup").label =
+        activeMode === "level" ? "仅重排本层" : "重排整个工程";
+      $("quickTip").textContent =
+        activeMode === "level"
+          ? "双击板块进入下一层。拖圆点连接同类节点，实线为直接关系，虚线汇总下级依赖。"
+          : "按住 Shift 框选，拖动文件右侧圆点建立依赖。";
+      if (activeMode === "level") return levelGraph();
+
       const rects = shapes(),
         map = new Map(all().map((a) => [a.id, a]));
       const overviewColumns = Math.ceil(
@@ -2077,6 +2504,10 @@
     $("folderButton").hidden = !localFiles;
     async function directoryAction(action, field) {
       try {
+        if (action === "open") {
+          await api("folders", { action, folder: field });
+          return;
+        }
         const r = await api("folders", {
           action,
           projects: $("projectDir").value,
@@ -2142,7 +2573,8 @@
       libraryObserver?.disconnect();
     }
     function preview(q) {
-      const nodes = q.cells.slice(0, 12);
+      const top = q.blocks.filter((a) => a.id.length === 1);
+      const nodes = (top.length > 1 ? top : q.cells).slice(0, 12);
       if (!nodes.length) return "";
       const columns = Math.ceil(Math.sqrt(nodes.length * 1.3));
       const points = new Map(
@@ -2160,8 +2592,17 @@
         boxes = [];
       for (const a of nodes) {
         const [x, y] = points.get(a.id);
-        for (const d of depList(a))
-          if (points.has(d))
+        const targets = new Set(
+          isBlock(a.id)
+            ? Object.keys(a.relations || {}).map((k) => k[0])
+            : depList(a),
+        );
+        if (isBlock(a.id))
+          for (const t of q.cells)
+            if (t.id.startsWith(a.id))
+              for (const d of depList(t)) targets.add(d[0]);
+        for (const d of targets)
+          if (d !== a.id && points.has(d))
             edges.push(
               '<path stroke="#98adbf" d="M' +
                 x +
@@ -2658,6 +3099,7 @@
         )
           out[f.key] = row[f.key];
       }
+      if (owner === "block" && row.relations) out.relations = row.relations;
       if (owner === "file") {
         for (const type of ["task", "record"])
           if (row[type]) {
@@ -2794,7 +3236,8 @@
           change();
           if ($("readyStatus"))
             $("readyStatus").textContent = readinessLabel(a);
-          if (k === "name" || k === "file") graph();
+          if (["name", "file", "description", "requirements"].includes(k))
+            graph();
         };
         input.onblur = () => {
           focusText = null;
@@ -2854,6 +3297,14 @@
       const select = document.createElement("select");
       select.add(new Option("＋ 添加字段", ""));
       extra.prepend(select);
+      const search = document.createElement("input");
+      search.type = "search";
+      search.placeholder = "搜索可添加字段，例如：契约";
+      search.oninput = () => {
+        for (const opt of select.options)
+          opt.hidden = !!opt.value && !opt.text.includes(search.value.trim());
+      };
+      extra.prepend(search);
       for (const f of basic.filter(canShow)) {
         if (expanded.has(f.key)) continue;
         if (Object.hasOwn(a, f.key)) row(addArea, f, a);
@@ -3071,6 +3522,7 @@
         info.textContent = readinessLabel(a);
         panel.append(info);
       }
+      if (sel) designPanel(a);
       fieldsPanel(a, ownerFor(sel));
       function btn(s, fn, cls = "") {
         const b = document.createElement("button");
@@ -3140,7 +3592,7 @@
         panel.append(search, select);
         panel.insertAdjacentHTML("beforeend", "<label>被以下文件依赖</label>");
         for (const t of p.cells.filter((t) => depList(t).includes(sel)))
-          btn(t.id, () => choose(t.id));
+          btn(t.id, () => navigate(t.id));
         if (mode(defs("file").find((f) => f.key === "dependencies")) === "△") {
           const d = document.createElement("details");
           d.innerHTML = "<summary>依赖与被依赖</summary>";
@@ -3151,24 +3603,29 @@
         btn(sel ? "＋ 子板块" : "＋ 板块", () => add(sel));
         if (sel) btn("＋ 文件格子", () => add(sel, true), "primary");
         if (sel) {
-          btn(p.layout[sel]?.fold ? "展开" : "折叠", () => toggleFold(sel));
-          const colors = document.createElement("section");
-          colors.style.marginTop = "14px";
-          palette.forEach(([bg, stroke], i) => {
-            const b = document.createElement("button");
-            b.title = "板块颜色 " + (i + 1);
-            b.style.background = bg;
-            b.style.borderColor = stroke;
-            b.textContent = "　";
-            b.onclick = () => {
-              blockLayout(sel).tint = i;
-              change();
-              graph();
-            };
-            colors.append(b);
-          });
-          panel.append(colors);
+          if (activeMode !== "level")
+            btn(p.layout[sel]?.fold ? "展开" : "折叠", () => toggleFold(sel));
         }
+      }
+      if (sel && (!isCell || activeMode === "level")) {
+        const colors = document.createElement("section");
+        colors.style.marginTop = "14px";
+        palette.forEach(([bg, stroke], i) => {
+          const b = document.createElement("button");
+          b.title = "卡片颜色 " + (i + 1);
+          b.style.background = bg;
+          b.style.borderColor = stroke;
+          b.textContent = "　";
+          b.onclick = () => {
+            blockLayout(sel).tint = i;
+            change();
+            graph();
+          };
+          colors.append(b);
+        });
+        if (activeMode === "level")
+          panel.querySelector(".design").append(colors);
+        else panel.append(colors);
       }
       for (const r of p.constraints || [])
         if (
@@ -3227,6 +3684,12 @@
           for (const r of p.constraints || [])
             r.targets = r.targets.map(replace);
           for (const t of all()) t.id = replace(t.id);
+          for (const b of p.blocks)
+            if (b.relations)
+              b.relations = Object.fromEntries(
+                Object.entries(b.relations).map(([k, v]) => [replace(k), v]),
+              );
+          if (activeMode === "level") scope = parent(id);
           for (const t of p.cells) {
             if (t.dependencies) t.dependencies = t.dependencies.map(replace);
             if (t.links)
@@ -3261,6 +3724,7 @@
                     ? null
                     : t.dependencies.filter((d) => d !== sel);
             for (const t of p.cells) if (t.links) delete t.links[sel];
+            for (const b of p.blocks) if (b.relations) delete b.relations[sel];
             delete p.layout[sel];
             change();
             choose(parent(sel));
@@ -3291,7 +3755,7 @@
       zoom(e.deltaY > 0 ? 0.9 : 1.1, e.clientX - r.left, e.clientY - r.top);
     };
     function add(prefix = "", isCell = false, point = null) {
-      if (!p) return;
+      if (!p || !checkDraft()) return;
       const ids = new Set(all().map((a) => a.id));
       let i = 0;
       function next() {
@@ -3367,7 +3831,11 @@
             if (isCell) p.cells.push(t);
             else p.blocks.push({ ...t, description });
           }
-          if (activeMode !== "all") $("viewMode").value = activeMode = "all";
+          if (activeMode === "level") {
+            scope = prefix;
+            for (const t of created) delete p.layout[t.id].level;
+          } else if (activeMode !== "all")
+            $("viewMode").value = activeMode = "all";
           change();
           choose(created[0].id);
           if (created.length > 1) fit();
@@ -3381,8 +3849,10 @@
       if (!checkDraft()) return;
       if (scope && !find(scope)) {
         scope = "";
-        activeMode = $("viewMode").value = "all";
+        if (activeMode !== "level") activeMode = $("viewMode").value = "all";
       }
+      if (activeMode === "level" && id && id !== scope && parent(id) !== scope)
+        scope = parent(id);
       edge = null;
       sel = id;
       selection = new Set(id ? [id] : []);
@@ -3390,6 +3860,8 @@
       draw();
     }
     function showLink(u, v) {
+      if (isBlock(u) && isBlock(v) && activeMode === "level")
+        return relation(u, v);
       if (!checkDraft()) return;
       if (isBlock(u) || isBlock(v)) {
         navigate(isBlock(u) ? u : v);
@@ -3424,6 +3896,7 @@
       }
     }
     function connect(u, v) {
+      if (isBlock(u)) return v && isBlock(v) ? relation(u, v) : undefined;
       if (!v || isBlock(v) || u === v) return;
       const a = find(u);
       if (!depList(a).includes(v)) {
@@ -3438,8 +3911,14 @@
         node.hidden = !!q && !node.textContent.toLowerCase().includes(q);
     }
     $("treeSearch").oninput = filterTree;
-    $("emptyAction").onclick = () => (p.blocks.length ? setMode("all") : add());
+    $("emptyAction").onclick = () =>
+      activeMode === "level"
+        ? add(scope)
+        : p.blocks.length
+          ? setMode("all")
+          : add();
     function setMode(name) {
+      if (name === "level") return enter(parent(sel), sel);
       scope =
         name === "block"
           ? (isBlock(sel) ? sel : parent(sel)) || p.blocks[0]?.id || ""
@@ -3470,16 +3949,49 @@
       const mode = e.target.value;
       e.target.value = "";
       if (!mode) return;
+      if (
+        activeMode === "level" &&
+        ["grid", "row", "column", "dependency"].includes(mode)
+      ) {
+        const cols =
+          mode === "row"
+            ? visible.length
+            : mode === "column"
+              ? 1
+              : Math.ceil(Math.sqrt(visible.length));
+        const order = [...visible];
+        if (mode === "dependency")
+          order.sort(
+            (a, b) => depList(find(b)).length - depList(find(a)).length,
+          );
+        order.forEach((id, i) => {
+          blockLayout(id).level = {
+            x: (i % cols) * 355,
+            y: Math.floor(i / cols) * 224,
+            w: 266,
+            h: 156,
+          };
+        });
+        change();
+        graph();
+        fit();
+        return;
+      }
       if (["left", "top", "spreadX", "spreadY"].includes(mode)) {
         const points = [...selection]
-          .filter((id) => !isBlock(id))
-          .map((id) => p.layout[id]);
+          .filter((id) => (activeMode === "level" ? frames[id] : !isBlock(id)))
+          .map((id) => (activeMode === "level" ? layerPos(id) : p.layout[id]));
         if (points.length < 2) return message("请先多选文件", true);
         const axis = mode === "left" || mode === "spreadX" ? "x" : "y";
         points.sort((a, b) => a[axis] - b[axis]);
         const step = mode.startsWith("spread")
           ? Math.max(
-              axis === "x" ? 230 : 135,
+              activeMode === "level"
+                ? Math.max(...points.map((a) => (axis === "x" ? a.w : a.h))) +
+                    24
+                : axis === "x"
+                  ? 230
+                  : 135,
               (points.at(-1)[axis] - points[0][axis]) / (points.length - 1),
             )
           : 0;
@@ -3512,7 +4024,7 @@
         .sort((a, b) => b.id.length - a.id.length)[0]?.id;
     }
     function popup(e) {
-      if (e.target.closest("footer,#emptyCanvas")) return;
+      if (e.target.closest("footer,#emptyCanvas,#trail")) return;
       e.preventDefault();
       const pos = point(e),
         id = e.target.closest("[data-id]")?.dataset.id || atPoint(pos);
@@ -3549,21 +4061,73 @@
         ]);
       menu(id || "画布操作", options);
     }
-    canvas.oncontextmenu = popup;
+    canvas.oncontextmenu = (e) => {
+      if (activeMode !== "level") return popup(e);
+      e.preventDefault();
+      const id = e.target.closest("[data-id]")?.dataset.id;
+      const k = id && isBlock(id) ? id : scope;
+      menu(k || "工程", [
+        ["＋ 添加板块", () => add(k)],
+        ...(k
+          ? [
+              ["＋ 添加文件", () => add(k, true)],
+              ["进入板块", () => enter(k)],
+            ]
+          : []),
+      ]);
+    };
     canvas.ondblclick = (e) => {
+      if (activeMode === "level") return;
       if (!e.target.closest("[data-id],.edge")) popup(e);
     };
+    let lastPress = {};
     canvas.onpointerdown = (e) => {
       if (
         !p ||
         e.button !== 0 ||
-        e.target.closest("footer,#emptyCanvas") ||
+        e.target.closest("footer,#emptyCanvas,#trail") ||
         !checkDraft()
       )
         return;
       const item = e.target.closest("[data-id]"),
         id = item?.dataset.id,
         op = e.target.dataset.op;
+      if (op === "enter") return enter(id);
+      if (op === "inspect") {
+        main.classList.remove("rightOff");
+        return choose(id);
+      }
+      if (e.target.dataset.rollup) {
+        const [u, v] = e.target.dataset.rollup.split("-");
+        const entries = [];
+        for (const a of all().filter((t) => matches(u, t.id))) {
+          for (const dest of isBlock(a.id)
+            ? Object.keys(a.relations || {})
+            : depList(a))
+            if (matches(v, dest))
+              entries.push([
+                a.id + " " + a.name + " → " + dest + " " + find(dest).name,
+                () => navigate(a.id),
+              ]);
+        }
+        return menu("下级关联", entries);
+      }
+      if (
+        activeMode === "level" &&
+        id &&
+        isBlock(id) &&
+        !e.target.closest(".port,.corner")
+      ) {
+        if (
+          lastPress.id === id &&
+          performance.now() - lastPress.time < 370 &&
+          Math.hypot(e.clientX - lastPress.x, e.clientY - lastPress.y) < 6
+        ) {
+          lastPress = {};
+          return enter(id);
+        }
+        lastPress = { id, time: performance.now(), x: e.clientX, y: e.clientY };
+      } else lastPress = {};
       if (op === "add") {
         add(id, true);
         return;
@@ -3618,16 +4182,29 @@
       } else if (!selection.has(id) || selection.size === 1) choose(id);
       const ids = new Set(selection);
       for (const k of selection)
-        if (isBlock(k))
+        if (activeMode !== "level" && isBlock(k))
           for (const t of all()) if (t.id.startsWith(k)) ids.add(t.id);
       drag.kind = "move";
-      drag.orig = [...ids].map((k) => [k, p.layout[k] || frames[k]]);
+      drag.orig = [...ids].map((k) => [
+        k,
+        activeMode === "level" ? { ...frames[k] } : p.layout[k] || frames[k],
+      ]);
     };
     canvas.onpointermove = (e) => {
       if (!drag) return;
       const dx = e.clientX - drag.X,
         dy = e.clientY - drag.Y;
       if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+      if (
+        !drag.moved &&
+        activeMode === "level" &&
+        ["size", "move"].includes(drag.kind)
+      ) {
+        const missing = visible.filter((k) => !p.layout[k]);
+        const rects = missing.length ? shapes() : {};
+        for (const k of missing) p.layout[k] = { x: rects[k].x, y: rects[k].y };
+        for (const k of visible) layerPos(k);
+      }
       drag.moved = true;
       const pos = point(e);
       switch (drag.kind) {
@@ -3639,7 +4216,8 @@
         case "move":
           for (const [k, o] of drag.orig) {
             const q = $("snap").checked ? 10 : 1;
-            p.layout[k] = {
+            const holder = activeMode === "level" ? blockLayout(k) : p.layout;
+            holder[activeMode === "level" ? "level" : k] = {
               ...o,
               x: q * Math.round((o.x + dx / z) / q),
               y: q * Math.round((o.y + dy / z) / q),
@@ -3648,7 +4226,8 @@
           graph();
           break;
         case "size": {
-          const a = blockLayout(drag.id);
+          const a =
+            activeMode === "level" ? layerPos(drag.id) : blockLayout(drag.id);
           a.w = Math.max(270, drag.rect.w + dx / z);
           a.h = Math.max(130, drag.rect.h + dy / z);
           graph();
@@ -3658,7 +4237,14 @@
           const r = frames[drag.id];
           $("wire").setAttribute(
             "d",
-            "M" + (r.x + 206) + " " + (r.y + 54) + "L" + pos.x + " " + pos.y,
+            "M" +
+              (r.x + r.w) +
+              " " +
+              (r.y + r.h / 2) +
+              "L" +
+              pos.x +
+              " " +
+              pos.y,
           );
           world.querySelector(".target")?.classList.remove("target");
           document
@@ -3697,7 +4283,7 @@
           visible.filter((k) => {
             const r = frames[k];
             return (
-              !isBlock(k) &&
+              (activeMode === "level" || !isBlock(k)) &&
               r.x < Math.max(end.x, start.x) &&
               r.x + r.w > Math.min(end.x, start.x) &&
               r.y < Math.max(end.y, start.y) &&
@@ -3709,7 +4295,10 @@
         edge = null;
         draw();
       } else if (d.kind === "move" || d.kind === "size") {
-        if (d.moved) change();
+        if (d.moved) {
+          lastPress = {};
+          change();
+        }
       } else if (d.kind === "pan" && !d.moved) choose("");
     };
     canvas.onlostpointercapture = () => {
@@ -3720,19 +4309,15 @@
       graph();
     };
     document.addEventListener("keydown", (e) => {
-      if (
-        homeOpen() ||
-        !p ||
-        document.querySelector("dialog[open]")
-      )
-        return;
+      if (homeOpen() || !p || document.querySelector("dialog[open]")) return;
       const shortcut = e.ctrlKey || e.metaKey;
       if (shortcut && e.key.toLowerCase() === "s") {
         e.preventDefault();
         if (!main.inert && !drag) $("save").click();
         return;
       }
-      if (main.inert || drag || e.target.closest("input,textarea,select")) return;
+      if (main.inert || drag || e.target.closest("input,textarea,select"))
+        return;
       if (shortcut) {
         const k = e.key.toLowerCase();
         if (!["z", "y"].includes(k)) return;
@@ -3802,9 +4387,10 @@
         if (Object.hasOwn(a, "links")) {
           const record = (v) => v && typeof v === "object" && !Array.isArray(v);
           ensure(
-            record(a.links) && Object.entries(a.links).every(
-              ([id, contract]) => depList(a).includes(id) && record(contract),
-            ),
+            record(a.links) &&
+              Object.entries(a.links).every(
+                ([id, contract]) => depList(a).includes(id) && record(contract),
+              ),
             "连接契约应为按依赖编码保存的对象 " + a.id,
           );
         }
@@ -3814,6 +4400,22 @@
             a.id + " 缺少有效依赖 " + d + "，请同时导入关联板块",
           );
       }
+      for (const b of q.blocks)
+        if (Object.hasOwn(b, "relations"))
+          ensure(
+            b.relations &&
+              typeof b.relations === "object" &&
+              !Array.isArray(b.relations) &&
+              Object.entries(b.relations).every(
+                ([k, v]) =>
+                  isBlock(k) &&
+                  ids.has(k) &&
+                  k !== b.id &&
+                  typeof v === "string" &&
+                  v.trim(),
+              ),
+            "板块关系无效 " + b.id,
+          );
       ensure(Array.isArray(q.constraints ?? []), "constraints 应为列表");
       for (const r of q.constraints ?? []) {
         ensure(
@@ -4309,6 +4911,124 @@
       draw();
       message("离线模式");
     }
+    async function refreshAI() {
+      if (!localUI) return;
+      try {
+        const [calls, state] = await Promise.all([
+          api("activity"),
+          api("remote", { action: "status" }),
+        ]);
+        $("health").textContent =
+          "● 本机服务可用 · " +
+          (calls.length ? "最近调用 " + calls[0].tool : "暂无外部工具调用") +
+          " · " +
+          (state.url ? "远程已开启" : "远程关闭");
+        $("historyList").textContent =
+          calls
+            .map(
+              (c) =>
+                new Date(c.at).toLocaleString() +
+                "  " +
+                c.source +
+                " · " +
+                c.protocol +
+                " · " +
+                c.tool +
+                "  " +
+                c.project,
+            )
+            .join("\n") || "本次启动后暂无记录";
+      } catch {
+        $("health").textContent = "本机服务不可用，请检查 Start.cmd";
+        $("historyList").textContent = "暂时无法读取";
+      }
+    }
+    for (const id of ["homeAI", "homeDirs", "homeRemote"])
+      $(id).hidden = !localUI;
+    if (localUI) {
+      refreshAI();
+      setInterval(() => {
+        if (homeOpen() || $("aiInfo").open) refreshAI();
+      }, 5000);
+    } else
+      $("health").textContent = offline
+        ? "离线 HTML · 目录设置和 AI 接入请通过 Start.cmd 启动"
+        : "远程工作台 · 目录与授权仅在主机管理";
+    $("template").onclick = () => {
+      const draft = {
+        name: "个人终端 · 架构示例",
+        description: "演示分层设计，非正式规格",
+        blocks: [
+          {
+            id: "A",
+            name: "用户交互",
+            description: "展示会话，接收用户输入。",
+            relations: { B: "提交请求" },
+          },
+          {
+            id: "B",
+            name: "核心服务",
+            description: "协调任务和执行状态。",
+            relations: { C: "选择模型" },
+          },
+          {
+            id: "C",
+            name: "AI 接入",
+            description: "管理模型与会话，统一调用接口。",
+          },
+          {
+            id: "D",
+            name: "数据管理",
+            description: "保存本地工程配置和记录。",
+          },
+          {
+            id: "CA",
+            name: "模型管理",
+            description: "注册、选择与释放模型实例。",
+          },
+          {
+            id: "CB",
+            name: "会话管理",
+            description: "维护各会话的上下文。",
+            relations: { CA: "请求推理" },
+          },
+        ],
+        cells: [
+          {
+            id: "CA001",
+            instructions:
+              "按编码查询注册表，找不到时返回明确错误，再按需创建或复用实例。",
+            name: "模型管理器",
+            file: "src/ai/ModelManager.ts",
+            requirements: "按编码选择模型，复用已有实例。",
+            dependencies: ["CA002", "D001"],
+            links: {
+              CA002: { target: "resolve(id)", behaviorContract: "查询注册表" },
+            },
+            acceptance: "重复选择同一模型只初始化一次。",
+          },
+          {
+            id: "CA002",
+            name: "模型注册表",
+            file: "src/ai/Registry.ts",
+            requirements: "按编码查找模型。",
+            dependencies: [],
+            acceptance: "未注册编码返回明确错误。",
+          },
+          {
+            id: "D001",
+            name: "配置读取",
+            file: "src/data/Config.ts",
+            requirements: "读取本地模型配置。",
+            dependencies: [],
+          },
+        ],
+        constraints: [
+          { id: "R1", targets: ["C"], content: "日志不得包含模型密钥。" },
+        ],
+      };
+      mergeFiles([draft], true);
+    };
     showHome();
     setInterval(() => {
       if (
