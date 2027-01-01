@@ -1,7 +1,7 @@
 Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
-Name "WEX-Grid 0.7.0"
+Name "WEX-Grid 3.1"
 OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\Programs\WEX-Grid"
 RequestExecutionLevel user
@@ -106,7 +106,7 @@ Section
  CreateShortcut "$SMPROGRAMS\WEX-Grid.lnk" "$INSTDIR\WEX-Grid.exe"
  WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "${KEY}" "DisplayName" "WEX-Grid"
- WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.7.0"
+ WriteRegStr HKCU "${KEY}" "DisplayVersion" "3.1"
  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\WEX-Grid.exe"
  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd

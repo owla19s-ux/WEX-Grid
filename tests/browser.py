@@ -62,9 +62,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         t.fill('#name','重新命名')
         t.click('#save')
         t.wait_for_function('!dirty && !!key')
+        t.click('#hubToggle')
         t.click('#reload')
         t.wait_for_function('!busy && find("B001").name==="重新命名"')
-        t.click('#homeBtn')
+        t.click('#tabHome')
         t.click('#startBlank')
         t.fill('#titleInput','自由层级验证')
         t.fill('#seedCount','3')
@@ -109,11 +110,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         assert t.locator('.card').count()==12
         t.click('#save')
         t.wait_for_function('!dirty && !!key')
+        t.click('#hubToggle')
         t.click('#reload')
         t.wait_for_function('!busy && p.canvasLayers[2].name==="验证"')
         t.click('#tabs button:nth-child(3)')
         assert t.locator('.card').count()==12
-        t.click('#homeBtn')
+        t.click('#tabHome')
         t.click('#crossDemo')
         t.wait_for_selector('.atlasSVG .volume')
         original=t.evaluate('json(p)')
@@ -168,11 +170,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         t.select_option('[aria-label="跳转目标编码"]','B002')
         camera('iso')
         assert t.evaluate("mapEdges.some(e=>e.type===2 && e.v==='B002')")
-        t.click('#homeBtn')
+        t.click('#tabHome')
         t.click('#template')
         t.wait_for_selector('.layer[data-id=C]')
         t.screenshot(path='/tmp/layers.png')
         t.dblclick('.layer[data-id=C] strong')
+        t.wait_for_selector('#detailBox[open]')
+        t.click('#closeDetails')
+        t.click('.layer[data-id=C] .foot')
         assert t.locator('.layer').count()==2
         pos=t.locator('.layer[data-id=CA]').bounding_box()
         t.mouse.move(pos['x']+28,pos['y']+25)
@@ -197,7 +202,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         assert design['constraints'][0]['id']=='R1' and 'layout' not in design['project']
         assert design['main']['links']['CA002']['target']=='resolve(id)'
         assert [x['id'] for x in design['dependencies']]==['CA002','D001']
-        t.click('#homeBtn')
+        t.click('#tabHome')
         t.click('#homeAI')
         t.wait_for_function("document.querySelector('#historyList').textContent.includes('get_design')")
         t.click('#aiInfo button:text("关闭")')
@@ -206,7 +211,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         t.evaluate("enter('')")
         t.click('.layer[data-id=C] .foot')
         assert t.evaluate("frames.CA.y")==cy
-        t.click('#homeBtn')
+        t.click('#tabHome')
         t.click('[data-key=demo] .openProject')
         t.wait_for_selector('.layer')
         t.select_option('#viewMode','all')
@@ -216,6 +221,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
               window.fetch=orig;await new Promise(r=>window.release=r)
             }return orig(...args)
         };load(key)}""")
+        t.click('#hubToggle')
         t.select_option('#projects','other')
         t.evaluate('release()')
         t.wait_for_function("key==='other'&&!busy")
@@ -246,6 +252,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         t.get_by_text('依赖待确认',exact=False).click()
         t.fill('#acceptance','checked')
         assert t.evaluate("task('AB002').readiness.ready")
+        t.click('#hubToggle')
         t.click('#sceneOpen')
         t.select_option('#scopeType','task')
         t.click('#sceneDownload')
@@ -253,12 +260,13 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         exported=list((root/'WEX-Grid-Data'/'Exports').rglob('*.json'))
         assert len(exported)==1 and json.loads(exported[0].read_text())['readiness']['ready']
         t.click('#sceneBox button:text("关闭")')
-        t.click('#new')
+        t.click('#tabNew')
         t.fill('#titleInput','New project')
         t.click('#makeSubmit')
         t.click('#save')
         t.wait_for_function("!dirty&&key&&key===document.querySelector('#projects').value")
         assert t.inner_text('#projects option:checked')=='New project'
+        t.click('#hubToggle')
         t.click('#folderButton')
         t.wait_for_function("document.getElementById('projectDir').value.length>0")
         assert pathlib.Path(t.input_value('#projectDir'))==projects
@@ -282,10 +290,16 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         t.click('#redo')
         assert t.evaluate('p.cells[0].links.A002.target')=='register()'
         line = t.locator('.edge').bounding_box()
-        t.mouse.click(line['x']+line['width']/2,line['y']+line['height']/2)
+        t.mouse.click(line['x']+line['width']/2,line['y']+line['height']/2,button='right')
+        t.wait_for_selector('#mouseMenu:popover-open')
+        t.click('#mouseMenu button:text("查看连接契约")')
         t.wait_for_selector('#A002-target')
         first.click()
         second.click(modifiers=['Shift'])
+        assert t.evaluate('selection.size')==2
+        second.click(button='right')
+        assert t.is_visible('#mouseMenu button:text("顶对齐")')
+        t.mouse.click(4,75)
         assert t.evaluate('selection.size')==2
         old=t.evaluate('[p.layout.A001.x,p.layout.A002.x]')
         def move(el):
@@ -317,13 +331,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         assert t.locator('.card').count()==0
         t.select_option('#viewMode','all')
         assert t.locator('.card').count()==40
+        t.click('#hubToggle')
         t.click('header button:text("约束")')
         t.click('#newRule')
         t.fill('#rulesList textarea','使用本地数据')
         t.click('#applyRules')
         t.click('#save')
         t.wait_for_function('!dirty')
-        t.click('#homeBtn')
+        t.click('#tabHome')
         t.fill('#searchHome','New project')
         t.click('.openProject')
         t.wait_for_selector('.board')

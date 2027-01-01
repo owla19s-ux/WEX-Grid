@@ -38,7 +38,7 @@ HTTP POST /api/工具名 和 MCP 使用相同参数。每项都要传 project（
 例如先调用 get_by_code 获取 AB002 的版本，再提交
 `{"project":"demo","code":"AB002","revision":"读取到的版本","changes":{"description":"检查凭证有效期"}}`（编码须在对应工程中存在）。版本不一致时重新读取并核对变更。局部写入以对象为单位，整份保存继续校验工程版本。默认仅监听本机，可选开启 [Tailscale 远程访问](tailscale.md)。未提供历史记录或源码执行功能。
 
-## 0.7.0 局部结构操作
+## 3.1 局部结构操作
 
 HTTP POST /api/工具名 与 MCP 使用相同参数。先用 project_revision 传 project 取得工程 revision。以下每次提交都带 project 和最新工程 revision，成功后使用返回的新 revision。与 update_by_code 的单编码版本分开使用。
 

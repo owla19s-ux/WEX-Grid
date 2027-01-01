@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <meta name="viewport" content="width=device-width,initial-scale=1" /><meta
     charset="utf-8"
-  /><title>WEX Grid 0.7.0 · 工程设计</title>
+  /><title>WEX Grid 3.1 · 工程设计</title>
   <style>
     * {
       box-sizing: border-box;
@@ -1431,7 +1431,443 @@
     #layerInbox {
       border: 1px dashed #52ad9c;
     }
+    /* Workbench */
+    #projectBar {
+      height: 44px;
+      background: #e9eff3;
+      border-bottom: 1px solid #d8e2e8;
+      padding: 4px 10px;
+    }
+    #projectBar #save {
+      background: #087d70;
+      color: white;
+      font-weight: 600;
+    }
+    #projectBar #msg {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 20vw;
+      margin: 0;
+      min-width: 0;
+    }
+    #projectBar #openProjects {
+      min-width: 80px;
+    }
+    #projectBar #scenario {
+      width: 104px;
+      flex: none;
+      font-size: 13px;
+      padding: 6px 9px;
+    }
+    body:has(#home:not([hidden])) #projectBar .workspaceOnly {
+      display: none !important;
+    }
+    #sheetbar {
+      padding: 5px 10px;
+      height: 43px;
+      gap: 5px;
+    }
+    #sheetbar button,
+    #sheetbar select {
+      font-size: 13px;
+      padding: 6px 9px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    #tabs {
+      scrollbar-width: thin;
+      gap: 1px;
+    }
+    #tabs button {
+      max-width: 174px;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+    #tabs button.active {
+      background: #d9eee9;
+    }
+    #sheetbar #workState {
+      display: flex;
+      background: #edf2f4;
+      border-radius: 8px;
+      padding: 2px;
+    }
+    #workState button {
+      border: none;
+      background: none;
+      color: #516575;
+    }
+    #workState button[aria-pressed="true"] {
+      background: white;
+      color: #00695e;
+      font-weight: 600;
+      box-shadow: 0 1px 4px #10394721;
+    }
+    #tools {
+      order: 9;
+      flex: none;
+      border-top: 1px solid #dce4e9;
+      border-bottom: 0;
+      padding: 3px 10px;
+      gap: 6px;
+      height: 42px;
+      white-space: nowrap;
+      scrollbar-width: thin;
+      flex-wrap: nowrap;
+    }
+    #tools > * {
+      flex-shrink: 0;
+    }
+    #tools button,
+    #tools select {
+      border-color: transparent;
+      font-size: 13px;
+      padding: 5px 8px;
+    }
+    #tools button:hover:not(:disabled),
+    #sheetbar button:hover {
+      background: #e1f3ef;
+      color: #06695e;
+    }
+    #tools #angles .active {
+      color: white;
+      background: #087e70;
+    }
+    #tools #draftNotice {
+      white-space: nowrap;
+      overflow: hidden;
+      max-width: 180px;
+      text-overflow: ellipsis;
+    }
+    #tools label {
+      margin: 0;
+    }
+    #hub,
+    #mouseMenu {
+      color: #243b4c;
+      background: white;
+      box-shadow: 0 12px 36px #18314129;
+      border: 1px solid #d7e3ea;
+      border-radius: 12px;
+      padding: 7px;
+      margin: 0;
+      max-height: calc(100vh - 16px);
+      overflow: auto;
+      position: fixed;
+    }
+    #hub {
+      inset: 45px 10px auto auto;
+      width: min(342px, 94vw);
+    }
+    #hub header,
+    #hub #bar {
+      height: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: none;
+      padding: 9px;
+      margin: 0;
+      overflow: visible;
+    }
+    #hub #projects {
+      grid-column: span 2;
+      width: 100%;
+      max-width: 100%;
+    }
+    #hub #bar label,
+    #hub #bar small,
+    #hub #homeBtn,
+    #hub #new {
+      display: none;
+    }
+    #hub button {
+      font-size: 14px;
+      text-align: left;
+      margin: 0;
+      padding: 9px;
+    }
+    #mouseMenu {
+      width: 214px;
+      inset: auto;
+      z-index: 100;
+    }
+    #mouseMenu button,
+    #mouseMenu b {
+      display: block;
+      text-align: left;
+      width: 100%;
+      border: 0;
+      padding: 8px 12px;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #mouseMenu b {
+      font-size: 12px;
+      color: #587081;
+      border-bottom: 1px solid #edf2f4;
+      margin-bottom: 4px;
+    }
+    #mouseMenu button:hover:not(:disabled) {
+      background: #e2f4ee;
+      color: #006555;
+    }
+    #mouseMenu button:disabled {
+      opacity: 0.47;
+      cursor: not-allowed;
+    }
+    #mouseMenu button.danger {
+      color: #b14137;
+    }
+    #mouseMenu hr {
+      border: 0;
+      border-top: 1px solid #e6edef;
+      margin: 4px;
+    }
+    #tree details {
+      padding: 0;
+      border: 0;
+      margin: 0;
+    }
+    #tree summary {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      list-style: none;
+      gap: 2px;
+      min-width: 0;
+    }
+    #tree summary::before {
+      content: "▸";
+      color: #78919e;
+      flex: none;
+      width: 14px;
+      text-align: center;
+    }
+    #tree details[open] > summary::before {
+      content: "▾";
+    }
+    #tree details > div {
+      margin-left: 7px;
+      padding-left: 6px;
+      border-left: 1px solid #e1e9ec;
+    }
+    #tree button {
+      font-size: 13px;
+      white-space: nowrap;
+      padding: 7px 5px;
+      min-width: 0;
+    }
+    #tree .treeLevel > summary {
+      margin: 6px 0 2px;
+      background: #f1f5f7;
+      border-radius: 6px;
+    }
+    #tree .treeLevel > summary button {
+      background: none;
+      font-weight: 600;
+      color: #345363;
+    }
+    #tree .treeLevel.here > summary {
+      background: #daefe9;
+    }
+    #tree button.active {
+      color: #006253;
+      background: #d7f0e9;
+    }
+    #tree button:hover {
+      background: #eef6f4;
+    }
+    #tree {
+      padding-top: 6px;
+    }
+    main > aside:first-child {
+      position: relative;
+      padding: 13px 10px;
+    }
+    #home {
+      top: 44px;
+    }
+    #projectBar #msg {
+      margin-left: auto;
+    }
+    #projectBar #tabRefresh {
+      margin-left: 0 !important;
+    }
+    #openProjects {
+      min-width: 0;
+    }
+    #hub > section {
+      padding: 6px 10px;
+      justify-content: space-between;
+    }
+    #detailBox #detail > section:first-child {
+      top: -12px;
+    }
+    #detailBox #detail {
+      min-height: 0;
+    }
+    #tools #draftNotice {
+      margin-left: auto;
+    }
+    #tools .spacer {
+      flex: 0;
+    }
+    #liveNotice {
+      bottom: 48px;
+    }
+    body.inspect #world :is(.card, .volume, .layer, .boardHead) {
+      cursor: pointer;
+    }
+
+    #tree {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+    main > aside:first-child {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    main > aside:first-child > section,
+    #treeSearch {
+      flex: none;
+    }
+    #quickTip {
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    #leftGrip {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: 0;
+      width: 5px;
+      cursor: col-resize;
+      touch-action: none;
+    }
+    #leftGrip:hover,
+    #handle:hover {
+      background: #49aa99;
+    }
+    main.leftOff {
+      --left: 0px !important;
+    }
+    #detail {
+      padding: 14px;
+    }
+    #detail > section:first-child {
+      position: sticky;
+      top: -14px;
+      background: white;
+      padding: 10px 0;
+      border-bottom: 1px solid #e2eaee;
+      z-index: 2;
+    }
+    #detail #readyStatus {
+      display: block;
+      padding: 8px 0;
+      color: #856139;
+    }
+    #detailBox {
+      width: min(800px, 94vw);
+      max-width: 94vw;
+      height: min(810px, 90vh);
+      max-height: 90vh;
+      padding: 0;
+      border: 0;
+    }
+    #detailBox[open] {
+      display: flex;
+      flex-direction: column;
+    }
+    #detailBox > section {
+      padding: 10px 22px;
+      background: #edf5f5;
+      justify-content: space-between;
+    }
+    #detailBox #detail {
+      overflow: auto;
+      flex: 1;
+      padding: 12px 26px 28px;
+    }
+    #detailBox textarea {
+      min-height: 110px;
+    }
+    body.inspect
+      #sheetbar
+      :is(#singleBoard, #singleCell, #organize, #many, #newSheet),
+    body.inspect
+      #tools
+      :is(#layoutMode, #multi, #undo, #redo, label:has(#snap)),
+    body.inspect #add,
+    body.inspect #world :is(.corner, .port, .mapPort, [data-op="add"]),
+    body.inspect #emptyAction {
+      display: none !important;
+    }
+    body.inspect #canvas {
+      cursor: grab;
+    }
+    body.focus main {
+      grid-template-columns: 0 minmax(0, 1fr) 0 0 !important;
+    }
+    body.focus main > aside,
+    body.focus #handle {
+      visibility: hidden;
+      padding: 0;
+    }
+    body.focus #sheetbar > :not(#workState, #tabs, #viewMode) {
+      display: none;
+    }
+    @media (max-width: 1100px) {
+      #tools #draftNotice,
+      #projectBar #tabRefresh,
+      #projectBar #msg,
+      #tools #lens label {
+        display: none;
+      }
+      #projectBar #maintOpen {
+        margin-left: auto;
+      }
+      #sheetbar button {
+        padding-inline: 6px;
+      }
+    }
+    @media (max-width: 820px) {
+      #projectBar {
+        overflow: auto;
+      }
+      #sheetbar {
+        height: 44px;
+        flex-wrap: nowrap;
+      }
+      #tabs {
+        min-width: 155px;
+      }
+      #tools {
+        height: 44px;
+      }
+      #projectBar #openProjects {
+        min-width: 140px;
+      }
+    }
   </style>
+  <div id="mouseMenu" popover="auto" role="menu"></div>
+  <dialog id="detailBox">
+    <section>
+      <strong id="detailTitle"></strong><button id="closeDetails">完成</button>
+    </section>
+  </dialog>
+  <div id="hub" popover="auto">
+    <section>
+      <strong>工程与设置</strong><button id="aiHub">AI 接入管理</button>
+    </section>
+  </div>
+
   <dialog id="inboxBox">
     <section>
       <b id="ideaHeading">暂存区管理</b
@@ -1497,7 +1933,7 @@
   <div id="home">
     <nav>
       <div class="wrap">
-        <b><i>⊞</i> WEX Grid 0.7.0</b><span>工程工作台</span
+        <b><i>⊞</i> WEX Grid 3.1</b><span>工程工作台</span
         ><small id="homeMode"></small
         ><button id="resume" hidden>继续编辑 →</button>
       </div>
@@ -1714,7 +2150,7 @@
     <div id="choices"></div>
   </dialog>
   <header>
-    <button id="homeBtn" title="工程首页">▦ 工程首页 · 0.7.0</button>　<select
+    <button id="homeBtn" title="工程首页">▦ 工程首页 · 3.1</button>　<select
       id="projects"
     ></select
     ><button id="new">＋ 工程</button><span id="msg"></span
@@ -1972,6 +2408,11 @@
     <p>保留相关约束和未决事项。用于阅读和交接，完整备份请用「JSON 交换」。</p>
     <button id="sceneDownload" class="primary">下载场景 JSON</button>
   </dialog>
+  <div id="workState">
+    <button data-work="browse">浏览</button
+    ><button data-work="edit">编辑</button
+    ><button data-work="focus">专注</button>
+  </div>
   <div id="sheetbar">
     <button id="layerInbox" hidden>L00 暂存</button>
     <div id="tabs"></div>
@@ -2171,6 +2612,7 @@
       </section>
       <input type="search" placeholder="搜索编码或名称" id="treeSearch" />
       <div id="tree"></div>
+      <div id="leftGrip" title="调整结构栏宽度"></div>
       <div id="quickTip">
         拖动格子右侧圆点建立依赖，点击连线编辑契约。按住 Shift
         框选，右键查看更多操作。
@@ -3080,12 +3522,18 @@
         b.textContent = s.name;
         b.className = sheet === s.id && activeMode === "sheet" ? "active" : "";
         b.onclick = () => switchSheet(s.id);
-        b.ondblclick = manage;
+        b.dataset.layer = s.id;
+        b.ondblclick = () => {
+          if (!inspecting()) manage();
+        };
         wrap.append(b);
       }
       const b = document.createElement("button");
       b.textContent = "管理层级";
-      b.onclick = manage;
+      b.onclick = () => {
+        if (!inspecting()) manage();
+      };
+      b.hidden = inspecting();
       wrap.append(b);
       wrap
         .querySelector(".active")
@@ -4403,17 +4851,19 @@
         layers.join("") +
         wires.join("") +
         '<path id="mapLine" fill="none" stroke="#087e70" stroke-width="3" stroke-dasharray="7 5"/></svg>';
-      world.querySelectorAll("[data-route]").forEach(
-        (path) =>
-          (path.onpointerdown = (e) => {
-            e.stopPropagation();
-            if (!checkDraft()) return;
-            const link = drawn[Number(path.dataset.route)];
-            if (link.type === 0) return showLink(link.u, link.v);
-            if (link.type === 1) return relation(link.u, link.v);
-            return switchSheet(link.dest.id, link.plane ? "" : link.v);
-          }),
-      );
+      world.querySelectorAll("[data-route]").forEach((path) => {
+        path.gridLink = drawn[Number(path.dataset.route)];
+        path.onpointerdown = (e) => {
+          if (e.button !== 0) return;
+          e.stopPropagation();
+          if (!checkDraft()) return;
+          const link = drawn[Number(path.dataset.route)];
+          if (inspecting() && link.type === 1) return choose(link.u);
+          if (link.type === 0) return showLink(link.u, link.v);
+          if (link.type === 1) return relation(link.u, link.v);
+          return switchSheet(link.dest.id, link.plane ? "" : link.v);
+        };
+      });
       visible = Object.keys(frames);
       atlasBox = {
         x: -375,
@@ -4668,11 +5118,11 @@
         flat || activeMode === "level" ? "仅重排本层" : "重排整个工程";
       $("quickTip").textContent =
         activeMode === "level"
-          ? "双击板块进入下一层。拖圆点连接同类节点，实线为直接关系，虚线汇总下级依赖。"
+          ? "点击板块底部进入下一层。双击查看详情。拖圆点连接同类节点，实线为直接关系，虚线汇总下级依赖。"
           : "按住 Shift 框选，拖动文件右侧圆点建立依赖。";
       if (flat)
         $("quickTip").textContent =
-          "按 Shift 框选格子，点「组织」移动到其他层或板块。双击带 ↗ 的对象跳转。";
+          "按 Shift 框选格子，点「组织」移动到其他层或板块。右键带 ↗ 的对象可跳转。";
       if (activeMode === "level") return levelGraph();
 
       const rects = flat ? sheetRects() : shapes(),
@@ -4853,7 +5303,9 @@
                 (edge === u + "-" + v ? 4 : 2) +
                 '" marker-end="url(#tip)"/><path d="' +
                 curve +
-                '" class="edge" data-link="' +
+                '" class="edge" ' +
+                (precise ? "" : "data-aggregate ") +
+                'data-link="' +
                 u +
                 "-" +
                 v +
@@ -5152,7 +5604,7 @@
         $("snap").checked = t.snap;
         $("multi").classList.toggle("active", t.multi);
         focusText = null;
-        lastPress = {};
+        secondClick = null;
         $("viewMode").value = activeMode;
         $("projects").value = key || "";
         $("projects").title = p.name;
@@ -5318,7 +5770,7 @@
           index.has(key) &&
           !drag &&
           !turning &&
-          !document.querySelector("dialog[open]") &&
+          !document.querySelector("dialog[open],#mouseMenu:popover-open") &&
           !editingField() &&
           !panel.querySelector(":invalid")
         ) {
@@ -5387,7 +5839,7 @@
             turning ||
             homeOpen() ||
             editingField() ||
-            document.querySelector("dialog[open]")
+            document.querySelector("dialog[open],#mouseMenu:popover-open")
           ) {
             if (dirty) {
               conflict = true;
@@ -5502,6 +5954,9 @@
       generation = 0,
       libraryObserver;
     const guest = document.documentElement.dataset.readonly;
+    let secondClick = null;
+    let workState = guest ? "browse" : "edit";
+    const inspecting = () => workState !== "edit" || !!guest;
     function recent(value) {
       try {
         if (value) localStorage.setItem("grid-recent", value);
@@ -6067,42 +6522,7 @@
         option.textContent = p.name + " · 草稿";
         $("projects").value = "";
       }
-      $("tree").innerHTML = [
-        { id: "", name: p.name },
-        ...all()
-          .filter((t) =>
-            spatial()
-              ? !t.freePool && !muted.has(layerOf(t.id))
-              : activeMode !== "sheet" ||
-                (!t.freePool && layerOf(t.id) === sheet),
-          )
-          .sort((a, b) => a.id.localeCompare(b.id)),
-      ]
-        .map(
-          (a) =>
-            '<button data-id="' +
-            a.id +
-            '" class="' +
-            (sel === a.id ? "active" : "") +
-            '" style="padding-left:' +
-            (6 + parent(a.id).length * 13) +
-            'px"><code>' +
-            (a.id || "▦") +
-            "</code>" +
-            esc(a.name) +
-            (p.blockLocks?.[a.id] ? " 🔒" : "") +
-            "</button>",
-        )
-        .join("");
-      $("tree")
-        .querySelectorAll("button")
-        .forEach(
-          (b) =>
-            (b.onclick = () => {
-              navigate(b.dataset.id);
-            }),
-        );
-      filterTree();
+      renderTree();
       graph();
       detail();
     }
@@ -6744,6 +7164,10 @@
       return "";
     }
     function detail() {
+      renderDetail();
+      readPanel();
+    }
+    function renderDetail() {
       const a = find(sel) || p,
         isCell = p.cells.includes(a);
       panel.innerHTML =
@@ -6760,7 +7184,7 @@
       }
       lockPanel();
       if (sel && spatial()) atlasDetails();
-      if (sel && activeMode === "sheet") sheetTools(a);
+
       if (sel) designPanel(a);
       const begin = panel.childNodes.length;
       fieldsPanel(a, ownerFor(sel));
@@ -6996,6 +7420,7 @@
           "danger",
         );
       }
+      if (sel && activeMode === "sheet") sheetTools(a);
       if (lockOwner(sel, "structure")) {
         for (const child of Array.from(panel.childNodes).slice(endFields)) {
           if (child.matches?.("button,select")) child.disabled = true;
@@ -7153,6 +7578,7 @@
       draw();
     }
     function showLink(u, v) {
+      if (inspecting() && isBlock(u)) return choose(u);
       if (isBlock(u) && isBlock(v) && activeMode === "level")
         return relation(u, v);
       if (!checkDraft()) return;
@@ -7182,6 +7608,11 @@
           change();
           choose(u);
         };
+        remove.disabled =
+          inspecting() ||
+          !!lockOwner(u, "structure") ||
+          !!lockOwner(v, "structure") ||
+          !!lockOwner(u, "content");
         d.append(remove);
         panel.prepend(d);
         panel.scrollTop = 0;
@@ -7198,12 +7629,97 @@
       }
       showLink(u, v);
     }
-    function filterTree() {
+    const collapsedByProject = new WeakMap();
+    function renderTree() {
+      if (!p) return;
+      const root = $("tree"),
+        prev = root.scrollTop;
+      let closed = collapsedByProject.get(p);
+      if (!closed) {
+        closed = new Set();
+        collapsedByProject.set(p, closed);
+      }
       const q = $("treeSearch").value.trim().toLowerCase();
-      for (const node of $("tree").children)
-        node.hidden = !!q && !node.textContent.toLowerCase().includes(q);
+      const byLayer = new Map(sheets().map((l) => [l.id, []]));
+      for (const a of all())
+        if (!a.freePool) byLayer.get(layerOf(a.id))?.push(a);
+      const button = (id, text, fn) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.title = text;
+        b.textContent = text;
+        b.onclick = fn;
+        if (id !== null) {
+          b.dataset.id = id;
+          b.classList.toggle("active", sel === id);
+        }
+        return b;
+      };
+      const branch = (k, b, children, level = false) => {
+        const d = document.createElement("details"),
+          s = document.createElement("summary"),
+          sub = document.createElement("div");
+        if (level)
+          d.className = "treeLevel" + (k === ":" + sheet ? " here" : "");
+        s.append(b);
+        sub.append(...children);
+        d.append(s, sub);
+        d.open = !!q || !closed.has(k) || !!sub.querySelector(".active");
+        d.ontoggle = () => {
+          if (d.isConnected && !q) {
+            if (d.open) closed.delete(k);
+            else closed.add(k);
+          }
+        };
+        return d;
+      };
+      const nodes = [button("", p.name, () => navigate(""))];
+      for (const [i, l] of sheets().entries()) {
+        const rows = byLayer.get(l.id).sort((a, b) => a.id.localeCompare(b.id));
+        const ids = new Set(rows.map((r) => r.id)),
+          groups = new Map();
+        for (const a of rows) {
+          const owner = isBlock(a.id) ? parent(a.id) : boardOf(a.id);
+          const group = ids.has(owner) ? owner : "";
+          if (!groups.has(group)) groups.set(group, []);
+          groups.get(group).push(a);
+        }
+        const matchesLayer = l.name.toLowerCase().includes(q);
+        const walk = (k, include) =>
+          (groups.get(k) || []).flatMap((a) => {
+            const text =
+              a.id + "  " + a.name + (p.blockLocks?.[a.id] ? " 🔒" : "");
+            const match = include || text.toLowerCase().includes(q);
+            const sub = walk(a.id, match);
+            if (!match && !sub.length) return [];
+            const b = button(a.id, text, () => navigate(a.id));
+            b.innerHTML =
+              "<code>" +
+              a.id +
+              "</code><span>" +
+              esc(a.name) +
+              (p.blockLocks?.[a.id] ? " 🔒" : "") +
+              "</span>";
+            return [sub.length ? branch(a.id, b, sub) : b];
+          });
+        const sub = walk("", matchesLayer);
+        if (q && !matchesLayer && !sub.length) continue;
+        const b = button(
+          null,
+          "L" + String(i + 1).padStart(2, "0") + "  " + l.name,
+          () => switchSheet(l.id),
+        );
+        b.dataset.layer = l.id;
+        nodes.push(branch(":" + l.id, b, sub, true));
+      }
+      root.replaceChildren(...nodes);
+      root.scrollTop = prev;
+      if (sel && !q)
+        root
+          .querySelector(".active")
+          ?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
-    $("treeSearch").oninput = filterTree;
+    $("treeSearch").oninput = renderTree;
     $("emptyAction").onclick = () =>
       activeMode === "sheet"
         ? batch()
@@ -7350,88 +7866,8 @@
         })
         .sort((a, b) => b.id.length - a.id.length)[0]?.id;
     }
-    function popup(e) {
-      if (e.target.closest("footer,#emptyCanvas,#trail")) return;
-      e.preventDefault();
-      const pos = point(e),
-        id = e.target.closest("[data-id]")?.dataset.id || atPoint(pos);
-      if (id) choose(id);
-      const group = isBlock(id || "") ? id : parent(id || "");
-      const options = [["＋ 新建一级板块", () => add("", false, pos)]];
-      if (group)
-        options.unshift(
-          ["＋ 添加文件（可批量）", () => add(group, true, pos)],
-          ["＋ 新建子板块", () => add(group, false, pos)],
-        );
-      if (id && !isBlock(id))
-        options.push([
-          "复制文件设计",
-          () => {
-            const t = structuredClone(find(id));
-            let i = 1;
-            while (find(group + String(i).padStart(3, "0"))) i++;
-            t.id = group + String(i).padStart(3, "0");
-            t.name += " 副本";
-            delete t.file;
-            delete t.record;
-            delete t.task;
-            p.cells.push(t);
-            arrange();
-            change();
-            navigate(t.id);
-          },
-        ]);
-      if (id)
-        options.push([
-          "删除 " + id,
-          () => panel.querySelector(":scope > button.danger")?.click(),
-        ]);
-      menu(id || "画布操作", options);
-    }
-    canvas.oncontextmenu = (e) => {
-      if (Date.now() < suppressUntil) {
-        e.preventDefault();
-        return;
-      }
-      if (spatial()) {
-        e.preventDefault();
-        const id = e.target.closest("[data-id]")?.dataset.id;
-        if (id) switchSheet(layerOf(id), id);
-        return;
-      }
-      if (activeMode === "sheet") {
-        if (e.target.closest("#trail,footer")) return;
-        e.preventDefault();
-        const id =
-          e.target.closest("[data-id]")?.dataset.id || atPoint(point(e));
-        if (id) choose(id);
-        const k = id && (isBlock(id) ? id : boardOf(id));
-        return menu("自由层级", [
-          ["＋ 新建板块", () => add()],
-          ["批量创建", () => batch(k || "")],
-          ["组织与移动", organize],
-        ]);
-      }
-      if (activeMode !== "level") return popup(e);
-      e.preventDefault();
-      const id = e.target.closest("[data-id]")?.dataset.id;
-      const k = id && isBlock(id) ? id : scope;
-      menu(k || "工程", [
-        ["＋ 添加板块", () => add(k)],
-        ...(k
-          ? [
-              ["＋ 添加文件", () => add(k, true)],
-              ["进入板块", () => enter(k)],
-            ]
-          : []),
-      ]);
-    };
-    canvas.ondblclick = (e) => {
-      if (spatial()) return;
-      if (activeMode === "level") return;
-      if (!e.target.closest("[data-id],.edge")) popup(e);
-    };
-    let lastPress = {};
+    canvas.oncontextmenu = (e) => e.preventDefault();
+
     let turning = null,
       suppressUntil = 0;
     canvas.addEventListener("lostpointercapture", () => {
@@ -7460,22 +7896,6 @@
       const item = e.target.closest("[data-id]"),
         id = item?.dataset.id,
         op = e.target.dataset.op;
-      if (
-        activeMode === "sheet" &&
-        id &&
-        p.layout[id]?.canvas?.jump &&
-        !op &&
-        !e.target.closest(".port,.corner")
-      ) {
-        if (lastPress.id === id && performance.now() - lastPress.time < 370) {
-          lastPress = {};
-          return switchSheet(
-            p.layout[id].canvas.jump,
-            p.layout[id].canvas.jumpCode,
-          );
-        }
-        lastPress = { id, time: performance.now() };
-      }
       if (op === "enter") return enter(id);
       if (op === "inspect") {
         main.classList.remove("rightOff");
@@ -7496,22 +7916,6 @@
         }
         return menu("下级关联", entries);
       }
-      if (
-        activeMode === "level" &&
-        id &&
-        isBlock(id) &&
-        !e.target.closest(".port,.corner")
-      ) {
-        if (
-          lastPress.id === id &&
-          performance.now() - lastPress.time < 370 &&
-          Math.hypot(e.clientX - lastPress.x, e.clientY - lastPress.y) < 6
-        ) {
-          lastPress = {};
-          return enter(id);
-        }
-        lastPress = { id, time: performance.now(), x: e.clientX, y: e.clientY };
-      } else if (activeMode !== "sheet") lastPress = {};
       if (op === "add" && lockOwner(id, "structure"))
         return notifyUpdate("结构已锁定");
       if (op === "add") {
@@ -7719,7 +8123,7 @@
         graph();
         return;
       }
-      if (d.kind === "pan" && d.id && spatial()) return;
+      if (d.kind === "pan" && d.id && (spatial() || inspecting())) return;
       if (d.kind === "wire") {
         const target = document
           .elementFromPoint(e.clientX, e.clientY)
@@ -7746,7 +8150,7 @@
         draw();
       } else if (d.kind === "move" || d.kind === "size") {
         if (d.moved) {
-          lastPress = {};
+          secondClick = null;
           change();
         }
       } else if (d.kind === "pan" && !d.moved) choose("");
@@ -7767,7 +8171,12 @@
         if (!main.inert && !drag) $("save").click();
         return;
       }
-      if (main.inert || drag || e.target.closest("input,textarea,select"))
+      if (
+        inspecting() ||
+        main.inert ||
+        drag ||
+        e.target.closest("input,textarea,select")
+      )
         return;
       if (shortcut) {
         const k = e.key.toLowerCase();
@@ -8757,6 +9166,503 @@
           if (p && checkDraft()) detail();
         })
         .catch((e) => alert("读取场景设置失败 " + e.message));
+    const hub = $("hub"),
+      pop = $("mouseMenu"),
+      wide = $("detailBox");
+    const projectTools = $("projectBar"),
+      strip31 = $("sheetbar");
+    function topControl(n) {
+      n.classList.add("workspaceOnly");
+      projectTools.append(n);
+    }
+    hub.append(document.querySelector("header"), $("bar"));
+    $("aiHub").hidden = !localUI;
+    $("aiHub").onclick = () => $("homeAI").click();
+    hub.addEventListener("click", (e) => {
+      if (e.target.closest("button") && hub.matches(":popover-open"))
+        hub.hidePopover();
+    });
+    $("projects").addEventListener("change", () => {
+      if (hub.matches(":popover-open")) hub.hidePopover();
+    });
+    $("scenario").title = "字段场景";
+    const more = document.createElement("button");
+    more.id = "hubToggle";
+    more.textContent = "工程与设置 ▾";
+    more.setAttribute("popovertarget", "hub");
+    for (const n of [$("msg"), $("scenario"), more, $("saveCopy"), $("save")])
+      topControl(n);
+    $("tools").insertBefore($("draftNotice"), $("undo"));
+    $("tools").prepend($("viewMode"));
+    strip31.prepend($("leftToggle"));
+    strip31.append($("workState"), $("rightToggle"));
+    main.after($("tools"));
+    $("leftGrip").onpointerdown = (e) => {
+      if (e.button !== 0) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    };
+    $("leftGrip").onpointermove = (e) => {
+      if (e.currentTarget.hasPointerCapture(e.pointerId))
+        main.style.setProperty(
+          "--left",
+          Math.max(165, Math.min(innerWidth * 0.33, e.clientX)) + "px",
+        );
+    };
+    function applyWorkState(state) {
+      if (drag || !checkDraft() || (guest && state === "edit")) return;
+      workState = state;
+      document.body.classList.toggle("inspect", inspecting());
+      document.body.classList.toggle("focus", state === "focus");
+      for (const b of $("workState").children) {
+        b.setAttribute("aria-pressed", b.dataset.work === state);
+        b.disabled = !!guest && b.dataset.work === "edit";
+      }
+      $("multi").classList.remove("active");
+      panel.inert = false;
+      if (p) {
+        tabs();
+        detail();
+        graph();
+        fit();
+      }
+    }
+    for (const b of $("workState").children)
+      b.onclick = () => applyWorkState(b.dataset.work);
+    applyWorkState(workState);
+    function readPanel() {
+      if (!inspecting()) return;
+      $("quickTip").textContent =
+        "浏览时拖动画布平移。单击选中，双击查看详情，右键查看更多操作。";
+      for (const el of panel.querySelectorAll("input,select,textarea,button")) {
+        if (el.matches("textarea,input[type=text],input:not([type])"))
+          el.readOnly = true;
+        else el.disabled = true;
+      }
+    }
+    function fullDetails(id) {
+      if (!checkDraft() || !find(id)) return;
+      choose(id);
+      $("detailTitle").textContent =
+        id + " · " + find(id).name + (inspecting() ? "　只读" : "");
+      wide.append(panel);
+      wide.showModal();
+      panel.scrollTop = 0;
+    }
+
+    $("closeDetails").onclick = () => {
+      if (checkDraft()) wide.close();
+    };
+    wide.oncancel = (e) => {
+      if (!checkDraft()) e.preventDefault();
+    };
+    wide.onclose = () => {
+      main.append(panel);
+      if (p) detail();
+    };
+    function pointerMenu(e, title, items) {
+      const label = document.createElement("b");
+      label.textContent = title;
+      pop.replaceChildren(label);
+      for (const option of items) {
+        if (!option) continue;
+        if (option === "line") {
+          pop.append(document.createElement("hr"));
+          continue;
+        }
+        const [name, fn, disabled] = option,
+          b = document.createElement("button");
+        b.textContent = name;
+        b.setAttribute("role", "menuitem");
+        b.disabled = !!disabled;
+        if (disabled)
+          b.title = typeof disabled === "string" ? disabled : "当前状态不可用";
+        if (/删除|解除/.test(name)) b.className = "danger";
+        b.onclick = () => {
+          pop.hidePopover();
+          if (!busy && checkDraft()) fn();
+        };
+        pop.append(b);
+      }
+      if (!pop.matches(":popover-open")) pop.showPopover();
+      pop.style.left =
+        Math.max(6, Math.min(innerWidth - pop.offsetWidth - 7, e.clientX)) +
+        "px";
+      pop.style.top =
+        Math.max(6, Math.min(innerHeight - pop.offsetHeight - 7, e.clientY)) +
+        "px";
+    }
+    function sheetMenu(e, id) {
+      const l = sheets().find((a) => a.id === id);
+      if (!l) return;
+      const locked = all().some(
+        (t) => layerOf(t.id) === id && lockOwner(t.id, "structure"),
+      );
+      pointerMenu(e, l.name, [
+        ["进入这一层", () => switchSheet(id)],
+        [
+          "仅显示这一层",
+          () => {
+            if (!spatial()) setMode("atlas");
+            muted = new Set(
+              sheets()
+                .filter((v) => v.id !== id)
+                .map((v) => v.id),
+            );
+            graph();
+            fit();
+          },
+        ],
+        [
+          "显示全部层",
+          () => {
+            muted.clear();
+            setMode("atlas");
+          },
+        ],
+        "line",
+        [
+          "重命名 / 调整顺序",
+          () => {
+            manage();
+            $("sheetRows")
+              .children[sheets().indexOf(l)]?.querySelector("input")
+              ?.select();
+          },
+          inspecting() || locked,
+        ],
+        ["新建层级", () => $("newSheet").click(), inspecting()],
+        [
+          "新建板块",
+          () => {
+            switchSheet(id);
+            add();
+          },
+          inspecting(),
+        ],
+      ]);
+    }
+    function connectionMenu(e, link) {
+      const { u, v, type } = link;
+      if (type === 2 || !find(v))
+        return pointerMenu(e, "层级跳转", [
+          ["进入目标层", () => switchSheet(link.dest.id, link.plane ? "" : v)],
+        ]);
+      const locked =
+        inspecting() ||
+        [u, v].some(
+          (k) => lockOwner(k, "structure") || lockOwner(k, "content"),
+        );
+      const board = isBlock(u) && isBlock(v);
+      pointerMenu(e, u + " → " + v, [
+        ["定位起点 " + u, () => navigate(u)],
+        ["定位终点 " + v, () => navigate(v)],
+        board
+          ? ["编辑板块关系", () => relation(u, v), locked]
+          : [
+              "查看连接契约",
+              () => {
+                showLink(u, v);
+                readPanel();
+              },
+            ],
+        [
+          "解除连接",
+          () => {
+            if (!confirm("解除 " + u + " → " + v + " 并移除相关契约？")) return;
+            const a = find(u);
+            if (board) {
+              if (a.relations) delete a.relations[v];
+            } else {
+              const rest = depList(a).filter((k) => k !== v);
+              a.dependencies = rest.length ? rest : null;
+              if (a.links) delete a.links[v];
+            }
+            change();
+            choose(u);
+          },
+          locked || isBlock(u) !== isBlock(v),
+        ],
+      ]);
+    }
+    function duplicateDesign(id) {
+      const item = structuredClone(find(id)),
+        prefix = parent(id);
+      let i = 1;
+      while (find(prefix + String(i).padStart(3, "0"))) i++;
+      item.id = prefix + String(i).padStart(3, "0");
+      item.name += " 副本";
+      for (const k of ["file", "record", "task", "inboxId"]) delete item[k];
+      const pos = structuredClone(p.layout[id] || shapes()[id]);
+      for (const box of [pos, pos.level, pos.canvas])
+        if (box) {
+          box.x += 32;
+          box.y += 120;
+        }
+      p.layout[item.id] = pos;
+      p.cells.push(item);
+      change();
+      navigate(item.id);
+    }
+    function objectMenu(e, id) {
+      const ro = inspecting();
+      if (selection.size > 1 && (!id || selection.has(id))) {
+        const locked =
+          ro ||
+          [...selection].some((k) => lockOwner(k, "structure") || isBlock(k));
+        const align = (v) => {
+          $("layoutMode").value = v;
+          $("layoutMode").dispatchEvent(new Event("change"));
+        };
+        return pointerMenu(e, "已选 " + selection.size + " 项", [
+          ["左对齐", () => align("left"), locked || spatial()],
+          ["顶对齐", () => align("top"), locked || spatial()],
+          [
+            "水平分布",
+            () => align("spreadX"),
+            locked || selection.size < 3 || spatial(),
+          ],
+          [
+            "垂直分布",
+            () => align("spreadY"),
+            locked || selection.size < 3 || spatial(),
+          ],
+          [
+            "批量移动到…",
+            organize,
+            ro ||
+              activeMode !== "sheet" ||
+              [...selection].some((k) => lockOwner(k, "structure")),
+          ],
+          ["取消选择", () => choose("")],
+        ]);
+      }
+      const pos = point(e);
+      if (!id || !find(id))
+        return pointerMenu(e, "画布", [
+          ["新建格子", () => $("singleCell").click(), ro],
+          ["新建板块", () => add("", false, spatial() ? null : pos), ro],
+          ["新建层级", () => $("newSheet").click(), ro],
+          ["批量创建", () => batch(), ro],
+          "line",
+          ["适应画布", fit],
+          ["平铺", () => setMode("atlas")],
+          ["堆叠", () => setMode("stack")],
+          ["斜视", () => setMode("iso")],
+          [
+            workState === "focus" ? "退出专注" : "专注查看",
+            () => applyWorkState(workState === "focus" ? "browse" : "focus"),
+          ],
+        ]);
+      if (sel !== id || selection.size > 1) choose(id);
+      const board = isBlock(id),
+        locked = ro || lockOwner(id, "structure"),
+        content = ro || lockOwner(id, "content");
+      function move() {
+        if (activeMode !== "sheet") switchSheet(layerOf(id), id);
+        organize();
+      }
+      const options = [
+        [content ? "查看详情" : "编辑详情", () => fullDetails(id)],
+        [
+          "重命名",
+          () => {
+            const a = find(id),
+              name = prompt("名称", a.name)?.trim();
+            if (name && name !== a.name) {
+              a.name = name;
+              change();
+              draw();
+            }
+          },
+          content,
+        ],
+        ["进入所在层", () => switchSheet(layerOf(id), id)],
+        ["导出编码 JSON", () => output("raw")],
+        ["查看局部关联", () => setMode("local")],
+        [
+          "新建连接…",
+          () => {
+            const v = prompt("输入目标" + (board ? "板块" : "格子") + "编码")
+              ?.trim()
+              .toUpperCase();
+            if (!v) return;
+            if (!find(v) || v === id || isBlock(v) !== board)
+              return alert("请选择另一个同类编码");
+            if (lockOwner(v, "structure")) return alert("目标结构已锁定");
+            connect(id, v);
+          },
+          locked || content,
+        ],
+        "line",
+        !board && ["复制文件设计", () => duplicateDesign(id), locked],
+        board && ["新建子板块", () => add(id), locked],
+        board && [
+          "新建格子",
+          () => {
+            switchSheet(layerOf(id), id);
+            $("singleCell").click();
+          },
+          locked,
+        ],
+        board && [
+          "批量创建",
+          () => {
+            switchSheet(layerOf(id), id);
+            batch(id);
+          },
+          locked,
+        ],
+        board &&
+          !spatial() &&
+          activeMode !== "level" && [
+            folded(id) ? "展开板块" : "折叠板块",
+            () => toggleFold(id),
+          ],
+        ["移动到…", move, locked],
+      ];
+      const jump = p.layout[id]?.canvas;
+      if (jump?.jump)
+        options.splice(2, 0, [
+          "跳转到关联层",
+          () => switchSheet(jump.jump, jump.jumpCode),
+        ]);
+      if (board && desktop)
+        for (const k of ["structure", "content"]) {
+          const b = $("lock-" + k);
+          if (b)
+            options.push([b.textContent, () => b.click(), ro || b.disabled]);
+        }
+      options.push("line", [
+        "删除 " + id,
+        () => panel.querySelector(":scope > button.danger")?.click(),
+        locked || content,
+      ]);
+      pointerMenu(e, id + " · " + find(id).name, options);
+    }
+    function workspaceMenu(e, target) {
+      if (!p || main.inert || drag || !checkDraft()) return;
+      const layer = target.closest("[data-layer],[data-plane]");
+      if (layer)
+        return sheetMenu(
+          e,
+          layer.dataset.layer ?? sheets()[+layer.dataset.plane]?.id,
+        );
+      const rollup = target.closest("[data-rollup],[data-aggregate]");
+      if (rollup) {
+        const [u, v] = (rollup.dataset.rollup || rollup.dataset.link).split(
+          "-",
+        );
+        return pointerMenu(e, "汇总关联", [
+          ["定位 " + u, () => navigate(u)],
+          ["定位 " + v, () => navigate(v)],
+        ]);
+      }
+      const path = target.closest("[data-route],[data-link]");
+      if (path) {
+        if (path.gridLink) return connectionMenu(e, path.gridLink);
+        if (path.dataset.link) {
+          const [u, v] = path.dataset.link.split("-");
+          return connectionMenu(e, { u, v });
+        }
+      }
+      const id =
+        target.closest("[data-id]")?.dataset.id ||
+        (!spatial() && target.closest("#canvas") ? atPoint(point(e)) : null);
+      if (id === "" || (target.closest("#tree") && !id)) {
+        pointerMenu(e, "工程", [
+          [
+            "工程信息",
+            () => {
+              main.classList.remove("rightOff");
+              choose("");
+            },
+          ],
+          ["新建层级", () => $("newSheet").click(), inspecting()],
+        ]);
+        return;
+      }
+      objectMenu(e, id);
+    }
+    document.addEventListener("contextmenu", (e) => {
+      if (e.target.closest("input,textarea,[contenteditable=true]")) return;
+      e.preventDefault();
+      if (!homeOpen() && e.target.closest("#tree,#tabs")) workspaceMenu(e, e.target);
+    });
+    let rightStart = null;
+    canvas.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (
+          !p ||
+          main.inert ||
+          e.target.closest("footer,#emptyCanvas,#trail") ||
+          !checkDraft()
+        )
+          return;
+        if (e.button === 2) {
+          secondClick = null;
+          rightStart = { target: e.target, x: e.clientX, y: e.clientY };
+          suppressUntil = 0;
+          canvas.setPointerCapture(e.pointerId);
+          return;
+        }
+        if (e.button !== 0) return;
+        const id = e.target.closest("[data-id]")?.dataset.id;
+        if (
+          id &&
+          !e.target.closest(".port,.corner,.mapPort,[data-op]") &&
+          !$("multi").classList.contains("active") &&
+          !e.shiftKey &&
+          !e.ctrlKey
+        ) {
+          const last = secondClick;
+          secondClick = {
+            id,
+            time: performance.now(),
+            x: e.clientX,
+            y: e.clientY,
+          };
+          if (
+            last?.id === id &&
+            performance.now() - last.time < 380 &&
+            Math.hypot(last.x - e.clientX, last.y - e.clientY) < 6
+          ) {
+            secondClick = null;
+            e.stopImmediatePropagation();
+            fullDetails(id);
+            return;
+          }
+        } else secondClick = null;
+        if (
+          inspecting() &&
+          !e.target.closest("[data-plane],[data-link],[data-route]")
+        ) {
+          e.stopImmediatePropagation();
+          if (id) choose(id);
+          drag = { kind: "pan", id, X: e.clientX, Y: e.clientY, x, y };
+          canvas.setPointerCapture(e.pointerId);
+        }
+      },
+      true,
+    );
+    canvas.addEventListener(
+      "pointerup",
+      (e) => {
+        if (e.button !== 2 || !rightStart) return;
+        const start = rightStart;
+        rightStart = null;
+        if (
+          Date.now() >= suppressUntil &&
+          Math.hypot(start.x - e.clientX, start.y - e.clientY) <= 4
+        )
+          workspaceMenu(e, start.target);
+      },
+      true,
+    );
+    canvas.addEventListener("pointercancel", () => {
+      rightStart = null;
+      secondClick = null;
+    });
     const inboxBox = $("inboxBox");
     let ideas = [],
       ideaProjects = [],
@@ -9095,7 +10001,7 @@
             const ai = await api("ai"),
               remote = await api("remote", { action: "status" });
             if (ticket !== seq) return;
-            info("WEX-Grid 0.7.0 · 工作台已连接后台");
+            info("WEX-Grid 3.1 · 工作台已连接后台");
             info(
               "本机 API　" +
                 (ai.active ? "127.0.0.1:" + ai.port : ai.issue || "已关闭"),

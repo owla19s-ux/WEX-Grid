@@ -92,10 +92,10 @@ class GridWindow : Form {
         closing=true;restart=again;Close();
     }
     GridWindow(){
-        Text="WEX-Grid 0.7.0";Width=1420;Height=890;StartPosition=FormStartPosition.CenterScreen;
+        Text="WEX-Grid 3.1";Width=1420;Height=890;StartPosition=FormStartPosition.CenterScreen;
         Controls.Add(web);
         Controls.Add(banner);
-        Status("0.7.0 正在启动 WebView2");
+        Status("3.1 正在启动 WebView2");
         deadline.Tick+=(s,e)=>{
             deadline.Stop();
             banner.Text="等待超时："+stage+"。可从托盘重启。日志："+log;
@@ -141,7 +141,8 @@ class GridWindow : Form {
             if(closing)return;
             var view=web.CoreWebView2;
             view.Settings.AreDevToolsEnabled=false;
-            view.Settings.AreDefaultContextMenusEnabled=false;
+            // The workbench handles contextmenu except in editable text controls.
+            view.Settings.AreDefaultContextMenusEnabled=true;
             view.Settings.AreBrowserAcceleratorKeysEnabled=false;
             view.NewWindowRequested+=(s,e)=>e.Handled=true;
             view.NavigationStarting+=(s,e)=>{if(e.Uri!=PageUrl||pageLoaded)e.Cancel=true;};

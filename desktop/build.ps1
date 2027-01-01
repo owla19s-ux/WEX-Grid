@@ -14,5 +14,5 @@ go build -trimpath -ldflags="-s -w" -o "$app\GridCore.exe" .
 if($LASTEXITCODE){throw "Go build failed"}
 & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /codepage:65001 /target:winexe /platform:x64 /optimize+ /win32icon:"$b\grid.ico" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:"$app\Microsoft.Web.WebView2.Core.dll" /r:"$app\Microsoft.Web.WebView2.WinForms.dll" /resource:index.html,ui /out:"$app\WEX-Grid.exe" desktop/Program.cs
 if($LASTEXITCODE){throw "C# build failed"}
-& "${env:ProgramFiles(x86)}\NSIS\makensis.exe" /INPUTCHARSET UTF8 "/DAPP=$app" "/DOUT=$PWD\WEX-Grid-0.7.0-Setup-x64.exe" desktop/setup.nsi
+& "${env:ProgramFiles(x86)}\NSIS\makensis.exe" /INPUTCHARSET UTF8 "/DAPP=$app" "/DOUT=$PWD\WEX-Grid-3.1-Setup-x64.exe" desktop/setup.nsi
 if($LASTEXITCODE){throw "NSIS build failed"}
