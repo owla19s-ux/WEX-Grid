@@ -36,6 +36,7 @@ type grant struct {
 	Write bool `json:"write"`
 	token string
 	Proxy string `json:"proxy,omitempty"`
+	Relay bool   `json:"relay,omitempty"`
 }
 type remoteAccess struct {
 	mu     sync.RWMutex
@@ -181,7 +182,7 @@ func (m *remoteAccess) manage(a M, lookup func() (network, error)) M {
 			}()
 		}
 		check(m.server.Addr == addr, "本机地址已变化，请先关闭远程访问再授权")
-		g := grant{a["write"] == true, base64.RawURLEncoding.EncodeToString(raw[:]), proxy}
+		g := grant{Write: a["write"] == true, token: base64.RawURLEncoding.EncodeToString(raw[:]), Proxy: proxy, Relay: a["scope"] == "key" && a["relay"] == true && proxy == ""}
 		m.grants[ip] = g
 		result["token"] = g.token
 	case "rotate":
@@ -235,12 +236,16 @@ func (m *remoteAccess) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		deny("来源地址无效")
 		return
 	}
+	if len(r.Header.Values("Authorization")) > 1 {
+		deny("重复的认证头")
+		return
+	}
 	token := ""
 	bearer := false
 	if user, password, basic := r.BasicAuth(); basic && user == "grid" {
 		token = password
-	} else if auth := r.Header.Get("Authorization"); strings.HasPrefix(auth, "Bearer ") {
-		token = strings.TrimPrefix(auth, "Bearer ")
+	} else if auth := strings.Fields(r.Header.Get("Authorization")); len(auth) == 2 && strings.EqualFold(auth[0], "Bearer") {
+		token = auth[1]
 		bearer = true
 	}
 	m.mu.RLock()
@@ -265,15 +270,26 @@ func (m *remoteAccess) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		deny("无适用授权或设备地址不符")
 		return
 	}
-	// Only an authenticated API client may use an explicitly configured proxy.
-	proxy := matched && bearer && r.Method == "POST" && (r.URL.Path == "/mcp" || strings.HasPrefix(r.URL.Path, "/api/")) && selected.Proxy != ""
-	if !hostOK && !(proxy && selected.Proxy == "https://"+r.Host) {
-		deny("Host 不匹配，请保留服务地址或检查代理配置")
-		return
-	}
+	apiClient := bearer && r.Method == "POST" && (r.URL.Path == "/mcp" || strings.HasPrefix(r.URL.Path, "/api/"))
+	proxy := matched && apiClient && selected.Proxy != ""
 	origins := r.Header.Values("Origin")
 	origin := r.Header.Get("Origin")
-	if len(origins) > 1 || origin != "" && !(hostOK && origin == "http://"+r.Host) && !(proxy && origin == selected.Proxy) {
+	// A relay can rewrite the authority, but never grant credentials or browser access.
+	relay := matched && apiClient && selected.Relay && strings.HasPrefix(identity, "key:") &&
+		len(origins) == 0 && len(r.Header.Values("Sec-Fetch-Mode")) == 0 &&
+		strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]) == "application/json"
+	if !hostOK && !relay && !(proxy && selected.Proxy == "https://"+r.Host) {
+		reason := "Host 不匹配，请保留服务地址或检查代理配置"
+		if apiClient && !matched {
+			reason = "Host 不匹配且密钥未通过，请核对代理是否完整转发认证头"
+		}
+		if token == "" {
+			reason = "Host 不匹配且未收到有效认证头"
+		}
+		deny(reason)
+		return
+	}
+	if len(origins) > 1 || len(origins) == 1 && !(hostOK && origin == "http://"+r.Host) && !(proxy && origin == selected.Proxy) {
 		deny("Origin 校验失败")
 		return
 	}
@@ -291,12 +307,15 @@ func (m *remoteAccess) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if selected.Write {
 		mode = "读写"
 	}
+	if relay && !hostOK {
+		mode += " · AI 中转"
+	}
 	m.note(ip, "认证通过 · "+identity+" · "+mode)
 	dispatch(w, r, true, !selected.Write)
 }
 func readable(op string) bool {
 	switch op {
-	case "get_design", "list_fields", "get_field_definition", "list_projects", "get_project", "project_revision", "get_by_code", "get_block", "export_task", "list_constraints":
+	case "project_index", "get_design", "list_fields", "get_field_definition", "list_projects", "get_project", "project_revision", "get_by_code", "get_block", "export_task", "list_constraints":
 		return true
 	}
 	return false

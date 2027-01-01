@@ -47,6 +47,8 @@ func valid(p M) {
 		for _, v := range arr(p[k]) {
 			a := obj(v)
 			id := str(a["id"])
+			_, reserved := a["blockLocks"]
+			check(!reserved, "blockLocks 仅用于工程级锁状态")
 			check(a["id"] == id && !ids[id] && str(a["name"]) != "", "编码重复或名称为空 "+id)
 			if k == "blocks" {
 				check(block.MatchString(id), "板块编码错误 "+id)
@@ -124,6 +126,9 @@ func run(op string, a M) any {
 		check(e == nil, "无法读取工程")
 		return M{"revision": fmt.Sprintf("%x", sha256.Sum256(b))}
 	}
+	if op == "project_index" {
+		return projectIndex()
+	}
 	if op == "list_projects" {
 		list := []M{}
 		files, err := os.ReadDir(paths.Projects)
@@ -144,20 +149,20 @@ func run(op string, a M) any {
 	if op == "get_project" {
 		view := selection(a)
 		p := read(id)
-		if a["layout"] != true {
-			delete(p, "layout")
-		}
 		if code := str(a["code"]); code != "" {
 			for _, k := range []string{"blocks", "cells"} {
 				for _, v := range arr(p[k]) {
 					if obj(v)["id"] == code {
-						return view.pick(obj(v), ownerOf(code))
+						return withLocks(view.pick(obj(v), ownerOf(code)), p, code)
 					}
 				}
 			}
 			panic("编码不存在")
 		}
-		return view.tree(p)
+		if a["layout"] != true {
+			delete(p, "layout")
+		}
+		return withLocks(view.tree(p), p, "")
 	}
 	if op != "save_project" {
 		return byCode(op, a)
@@ -165,6 +170,7 @@ func run(op string, a M) any {
 	p := obj(a["data"])
 	valid(p)
 	if id == "" {
+		delete(p, "blockLocks")
 		id = fmt.Sprintf("p%d", time.Now().UnixNano())
 	} else {
 		old := read(id)
@@ -181,6 +187,7 @@ func run(op string, a M) any {
 			}
 			p["layout"] = l
 		}
+		enforceLocks(old, p)
 	}
 	return save(id, p)
 }
@@ -195,6 +202,11 @@ func save(id string, p M) M {
 	closed := f.Close()
 	check(e == nil && closed == nil, "写入失败")
 	check(os.Rename(f.Name(), projectFile(id)) == nil, "保存失败")
+	delete(projectCache, projectFile(id))
+	select {
+	case savedSignal <- struct{}{}:
+	default:
+	}
 	return M{"warnings": warnings(p), "project": id, "revision": fmt.Sprintf("%x", sha256.Sum256(b))}
 }
 func mcp(q M) any {

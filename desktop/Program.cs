@@ -73,17 +73,17 @@ class GridWindow : Form {
         if(closing)return;
         if(ready){
             try{
-                if(await web.CoreWebView2.ExecuteScriptAsync("dirty || !!document.querySelector('dialog[open]')")!="false"
+                if(await web.CoreWebView2.ExecuteScriptAsync("hasDrafts() || !!document.querySelector('dialog[open]')")!="false"
                     &&MessageBox.Show("可能有未保存的内容，仍要退出工作台和后台服务？","WEX-Grid",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
             }catch{if(MessageBox.Show("无法确认保存状态，仍退出？","WEX-Grid",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;}
         }
         closing=true;restart=again;Close();
     }
     GridWindow(){
-        Text="WEX-Grid 0.6.2";Width=1420;Height=890;StartPosition=FormStartPosition.CenterScreen;
+        Text="WEX-Grid 0.7.0";Width=1420;Height=890;StartPosition=FormStartPosition.CenterScreen;
         Controls.Add(web);
         Controls.Add(banner);
-        Status("0.6.2 正在启动 WebView2");
+        Status("0.7.0 正在启动 WebView2");
         deadline.Tick+=(s,e)=>{
             deadline.Stop();
             banner.Text="等待超时："+stage+"。可从托盘重启。日志："+log;
@@ -157,6 +157,7 @@ class GridWindow : Form {
                 }
                 catch(Exception ex){Problem("无法写入后台 "+ex.GetType().Name);}
             };
+            input.WriteLine("{\"Action\":\"watch\"}");
             ReadCore();
             byte[] html;
             using(var sr=new StreamReader(typeof(GridWindow).Assembly.GetManifestResourceStream("ui"),utf))

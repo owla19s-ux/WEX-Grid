@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <meta name="viewport" content="width=device-width,initial-scale=1" /><meta
     charset="utf-8"
-  /><title>WEX Grid 0.6.2 · 工程设计</title>
+  /><title>WEX Grid 0.7.0 · 工程设计</title>
   <style>
     * {
       box-sizing: border-box;
@@ -1226,11 +1226,110 @@
         width: 55px;
       }
     }
+    #blockLock {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 8px 0 12px;
+    }
+    #blockLock button {
+      color: #106659;
+      background: #edf8f6;
+    }
+    #blockLock small {
+      color: #8a5019;
+    }
+    #projectBar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex: none;
+      height: 42px;
+      background: #eaf0f4;
+      padding: 4px 12px;
+      position: relative;
+      z-index: 21;
+    }
+    #projectBar button {
+      background: transparent;
+      border: none;
+      padding: 6px 11px;
+      flex: none;
+      white-space: nowrap;
+    }
+    #projectBar button:hover {
+      background: #ffffff96;
+    }
+    #projectBar button.chosen {
+      background: white;
+      color: #006d60;
+      box-shadow: inset 0 -2px #008679;
+    }
+    #openProjects {
+      display: flex;
+      overflow: auto;
+      gap: 4px;
+      scrollbar-width: thin;
+    }
+    .projectTab {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .projectTab span:first-child {
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tabClose {
+      font-size: 17px;
+      line-height: 18px;
+      padding: 0 4px;
+      border-radius: 4px;
+    }
+    .tabClose:hover {
+      background: #fbe0dd;
+      color: #933;
+    }
+    #home {
+      top: 42px;
+    }
+    #liveNotice {
+      position: fixed;
+      right: 20px;
+      bottom: 30px;
+      z-index: 30;
+      background: #124943;
+      color: white;
+      max-width: 85vw;
+      box-shadow: 0 4px 24px #1233;
+    }
+    .liveChange {
+      animation: syncGlow 3.4s ease-out;
+    }
+    @keyframes syncGlow {
+      0%,
+      40% {
+        filter: drop-shadow(0 0 7px #08ac86);
+        outline: 2px solid #08ac86;
+      }
+      100% {
+        filter: none;
+        outline-color: transparent;
+      }
+    }
   </style>
+  <nav id="projectBar" aria-label="已打开工程">
+    <button id="tabHome">▦ 首页</button>
+    <div id="openProjects"></div>
+    <button id="tabNew" title="新建工程">＋</button
+    ><button style="margin-left: auto" id="tabRefresh">↻ 刷新</button>
+  </nav>
+  <button hidden id="liveNotice"></button>
   <div id="home">
     <nav>
       <div class="wrap">
-        <b><i>⊞</i> WEX Grid 0.6.2</b><span>工程工作台</span
+        <b><i>⊞</i> WEX Grid 0.7.0</b><span>工程工作台</span
         ><small id="homeMode"></small
         ><button id="resume" hidden>继续编辑 →</button>
       </div>
@@ -1431,7 +1530,7 @@
     <div id="choices"></div>
   </dialog>
   <header>
-    <button id="homeBtn" title="工程首页">▦ 工程首页 · 0.6.2</button>　<select
+    <button id="homeBtn" title="工程首页">▦ 工程首页 · 0.7.0</button>　<select
       id="projects"
     ></select
     ><button id="new">＋ 工程</button><span id="msg"></span
@@ -1439,6 +1538,7 @@
     ><button onclick="editRules()">约束</button
     ><button hidden id="remoteButton">远程访问</button
     ><button id="reload">重新读取</button
+    ><button hidden id="saveCopy">草稿另存</button
     ><button id="save" class="primary">保存工程</button>
   </header>
   <dialog id="remoteBox">
@@ -1499,6 +1599,14 @@
       <button id="grant" class="primary">授权并生成密钥</button>
       <p id="scopeHint">
         能访问服务地址并持有密钥的客户端均可使用，请仅交给可信客户端。
+      </p>
+      <p id="relayOption">
+        <label
+          ><input type="checkbox" id="relayClient" /> 允许 AI 中转改写
+          Host</label
+        >
+        · 仅适用于无 Origin 的 Bearer JSON
+        请求，浏览器不适用。指定下方代理地址后只信任该地址。
       </p>
       <details>
         <summary>可信代理设置（可选）</summary>
@@ -2058,8 +2166,29 @@
       $("msg").className = w ? "warn" : "";
     }
     function change() {
+      const blocked = guardedChange(lastState?.data, p);
+      if (blocked) {
+        p = structuredClone(lastState.data);
+        sel = find(sel) ? sel : "";
+        selection = new Set(sel ? [sel] : []);
+        edge = null;
+        queueMicrotask(() => {
+          if (!find(sel)) sel = "";
+          draw();
+          projectTabs();
+          notifyUpdate(blocked + "已锁定，本次修改已撤回");
+        });
+        return;
+      }
       remember();
       dirty = true;
+      if (
+        current &&
+        (!current.dirty || current.p !== p || current.tabName !== p.name)
+      ) {
+        current.tabName = p.name;
+        projectTabs();
+      }
       message(
         conflict ? "有外部修改，请先保留草稿再重新读取" : "有未保存修改",
         true,
@@ -2079,6 +2208,10 @@
       window.chrome.webview.addEventListener("message", (e) => {
         const m = parseData(e.data),
           cb = pending.get(m.id);
+        if (m.event === "saved") {
+          setTimeout(syncIndex, 60);
+          return;
+        }
         if (!cb) return;
         pending.delete(m.id);
         if (!document.documentElement.dataset.connected) {
@@ -2181,6 +2314,7 @@
       }
       if (camera) activeMode = $("viewMode").value = camera;
       dirty = true;
+      projectTabs();
       lastState = state();
       focusText = null;
       historyButtons();
@@ -2372,9 +2506,8 @@
         return;
       }
       if (activeMode === "sheet") {
-        if (id && boardOf(id) && p.layout[boardOf(id)]?.fold) {
-          blockLayout(boardOf(id)).fold = false;
-          change();
+        if (id && boardOf(id) && folded(boardOf(id))) {
+          folds.set(boardOf(id), false);
         }
         return switchSheet(id ? layerOf(id) : sheet, id);
       }
@@ -2386,13 +2519,7 @@
       if (activeMode === "local") scope = id;
       if (!id || (activeMode === "overview" && id.length > 1))
         $("viewMode").value = activeMode = "all";
-      let expanded = false;
-      for (let k = parent(id); k; k = parent(k))
-        if (p.layout[k]?.fold) {
-          p.layout[k].fold = false;
-          expanded = true;
-        }
-      if (expanded) change();
+      for (let k = parent(id); k; k = parent(k)) folds.set(k, false);
       choose(id);
       center(id);
     }
@@ -2408,12 +2535,8 @@
       if (activeMode === "overview") {
         $("viewMode").value = activeMode = "block";
         scope = id;
-        blockLayout(id).fold = false;
-      } else {
-        const s = blockLayout(id);
-        s.fold = !s.fold;
-      }
-      change();
+        folds.set(id, false);
+      } else folds.set(id, !folded(id));
       choose(id);
       center(id);
     }
@@ -3225,7 +3348,7 @@
             +$("spacing").value,
             $("pattern").value,
           );
-          blockLayout(k).fold = false;
+          folds.set(k, false);
         } else
           place(
             groups,
@@ -3385,7 +3508,7 @@
           if (o.jump === o.layer) delete o.jump;
         }
         for (const t of all()) syncJump(t);
-        if (target) blockLayout(target).fold = false;
+        if (target) folds.set(target, false);
         $("moveBox").close();
         const next = layer.value;
         change();
@@ -4108,7 +4231,8 @@
       if (plane) return switchSheet(sheets()[+plane.dataset.plane].id);
       const wire = e.target.classList.contains("mapPort");
       if (id) choose(id);
-      const canMove = id && activeMode === "atlas";
+      const canMove =
+        id && activeMode === "atlas" && !lockOwner(id, "structure");
       drag = {
         id,
         kind: wire ? "mapWire" : canMove ? "mapMove" : "pan",
@@ -4363,7 +4487,7 @@
       for (const a of [...p.blocks].sort((a, b) => a.id.length - b.id.length)) {
         const id = a.id,
           l = p.layout[id],
-          fold = overview || (l?.fold && activeMode !== "local");
+          fold = overview || (folded(id) && activeMode !== "local");
         if (flat && !rects[id]) continue;
         if (!flat && hidden.has(parent(id))) {
           hidden.add(id);
@@ -4664,15 +4788,360 @@
       );
       $("projects").value = id || "";
     }
+    const opened = [];
+    let current = null,
+      folds = new Map(),
+      dragTab = null,
+      noticeTimer,
+      indexString = "",
+      seenProjects = null,
+      checking = false;
+    const folded = (id) => folds.get(id) ?? !!p.layout[id]?.fold;
+    const hasDrafts = () =>
+      dirty || opened.some((t) => t !== current && t.dirty);
+    const controls = [
+      "treeSearch",
+      "trace",
+      "lines",
+      "apart",
+      "depth",
+      "scenario",
+      "layoutMode",
+    ];
+    function capture() {
+      if (!current) return;
+      Object.assign(current, {
+        p,
+        key,
+        sel,
+        dirty,
+        conflict,
+        x,
+        y,
+        z,
+        activeMode,
+        scope,
+        sheet,
+        batchBoard,
+        selection,
+        edge,
+        muted,
+        before,
+        after,
+        lastState,
+        folds,
+        angles: structuredClone(viewAngles),
+        values: controls.map((id) => $(id).value),
+        snap: $("snap").checked,
+        scroll: panel.scrollTop,
+        multi: $("multi").classList.contains("active"),
+        status: $("msg").textContent,
+      });
+    }
+    function newTab() {
+      current = {};
+      dirty = false;
+      conflict = false;
+      opened.push(current);
+      folds = new Map();
+      muted = new Set();
+      selection = new Set();
+      batchBoard = "";
+      Object.assign(viewAngles, { iso: [28, 35], stack: [10, 42] });
+      $("apart").value = 84;
+      $("depth").value = 23;
+    }
+    function projectTabs() {
+      if (current)
+        Object.assign(current, { p, key, dirty, conflict, tabName: p?.name });
+      const strip = $("openProjects");
+      $("saveCopy").hidden = guest || offline || !conflict || homeOpen();
+      const items = opened.map((t) => {
+        const b = document.createElement("button"),
+          close = document.createElement("span");
+        b.className = "projectTab";
+        b.draggable = true;
+        b.dataset.key = t.key || "";
+        b.classList.toggle("chosen", t === current && !homeOpen());
+        const label = document.createElement("span");
+        label.textContent = t.p?.name || "新工程";
+        const mark = t.conflict ? "⚠ " : t.updated ? "🔵 " : "";
+        label.textContent = mark + label.textContent + (t.dirty ? " ●" : "");
+        b.title = label.textContent + (t.updated ? " · 有外部更新" : "");
+        close.textContent = "×";
+        close.title = "关闭标签";
+        close.className = "tabClose";
+        close.onclick = (e) => {
+          e.stopPropagation();
+          closeTab(t);
+        };
+        b.append(label, close);
+        b.onclick = () => activate(t);
+        b.ondragstart = (e) => {
+          dragTab = t;
+          e.dataTransfer.setData("text/plain", t.key || "draft");
+        };
+        b.ondragend = () => (dragTab = null);
+        b.ondragover = (e) => e.preventDefault();
+        b.ondrop = (e) => {
+          e.preventDefault();
+          if (!dragTab || dragTab === t) return;
+          const i = opened.indexOf(t);
+          opened.splice(opened.indexOf(dragTab), 1);
+          opened.splice(i, 0, dragTab);
+          dragTab = null;
+          projectTabs();
+        };
+        return b;
+      });
+      strip.replaceChildren(...items);
+      $("tabHome").classList.toggle("chosen", homeOpen());
+    }
+    function focusTab() {
+      projectTabs();
+      $("openProjects")
+        .querySelector(".chosen")
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+    function activate(t) {
+      if (!t || drag || $("projectBar").inert || !checkDraft()) return;
+      ++loadTicket;
+      busy = false;
+      if (t !== current) {
+        capture();
+        current = t;
+        ({
+          p,
+          key,
+          sel,
+          dirty,
+          conflict,
+          x,
+          y,
+          z,
+          activeMode,
+          scope,
+          sheet,
+          batchBoard,
+          selection,
+          edge,
+          muted,
+          before,
+          after,
+          lastState,
+          folds,
+        } = t);
+        Object.assign(viewAngles, t.angles);
+        controls.forEach((id, i) => ($(id).value = t.values[i]));
+        previousScene = scene.value;
+        $("snap").checked = t.snap;
+        $("multi").classList.toggle("active", t.multi);
+        focusText = null;
+        lastPress = {};
+        $("viewMode").value = activeMode;
+        $("projects").value = key || "";
+        $("projects").title = p.name;
+        historyButtons();
+        draw();
+        view();
+        panel.scrollTop = t.scroll;
+        message(
+          conflict
+            ? "外部已更新，已保留本地草稿"
+            : dirty
+              ? "有未保存修改"
+              : t.status || "已打开",
+          dirty || conflict,
+        );
+      }
+      workspace();
+      focusTab();
+      if (key && !offline) syncIndex();
+    }
+    function closeTab(t) {
+      if (drag || $("projectBar").inert) return;
+      if (t === current) capture();
+      if (t.dirty && !confirm("关闭「" + t.p.name + "」并放弃未保存的修改？"))
+        return;
+      const i = opened.indexOf(t);
+      opened.splice(i, 1);
+      if (t === current) {
+        ++loadTicket;
+        busy = false;
+        current = null;
+        dirty = conflict = false;
+        key = "";
+        p = null;
+        panel.replaceChildren();
+        if (opened.length) {
+          const atHome = homeOpen();
+          activate(opened[Math.min(i, opened.length - 1)]);
+          if (atHome) showHome();
+        } else {
+          before = [];
+          after = [];
+          lastState = null;
+          sel = "";
+          showHome();
+        }
+      }
+      projectTabs();
+    }
+    function notifyUpdate(text, id) {
+      const b = $("liveNotice");
+      b.textContent = text;
+      b.hidden = false;
+      b.onclick = () => {
+        b.hidden = true;
+        if (id) openProject(id);
+      };
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => (b.hidden = true), 7000);
+    }
+    async function openProject(id) {
+      if (!id || !checkDraft() || drag || $("projectBar").inert) return;
+      const old = opened.find((t) => t.key === id);
+      if (old) {
+        activate(old);
+        return;
+      }
+      await load(id, true);
+      if (key === id && p) {
+        workspace();
+        focusTab();
+      } else if (homeOpen()) $("homeText").textContent = $("msg").textContent;
+    }
+    function highlightChanges(old) {
+      const prev = new Map([...old.blocks, ...old.cells].map((o) => [o.id, o])),
+        changed = new Set();
+      for (const o of all()) {
+        if (
+          json(prev.get(o.id)) !== json(o) ||
+          json(old.layout?.[o.id]) !== json(p.layout[o.id])
+        )
+          changed.add(o.id);
+        prev.delete(o.id);
+      }
+      for (const n of document.querySelectorAll(
+        "#world [data-id],#tree [data-id]",
+      )) {
+        if (changed.has(n.dataset.id)) n.classList.add("liveChange");
+      }
+      const ids = [...changed, ...prev.keys()];
+      notifyUpdate(
+        "已同步 · " +
+          p.name +
+          (ids.length
+            ? " · " +
+              ids.slice(0, 4).join("、") +
+              (ids.length > 4 ? " 等 " + ids.length + " 项" : "")
+            : ""),
+      );
+    }
+    async function syncIndex(manual = false) {
+      if (offline || checking || busy || $("projectBar").inert || dragTab)
+        return;
+      checking = true;
+      try {
+        const list = await api("project_index");
+        if (busy || $("projectBar").inert) return;
+        const next = JSON.stringify(list);
+        const index = new Map(list.map((a) => [a.project, a]));
+        if (next !== indexString || manual) {
+          const added =
+            seenProjects &&
+            list.find(
+              (a) =>
+                !seenProjects.has(a.project) &&
+                !opened.some((t) => t.key === a.project),
+            );
+          seenProjects = index;
+          indexString = next;
+          renderProjects(list, key);
+          if (homeOpen()) {
+            library = list;
+            const last = recent();
+            library.sort(
+              (a, b) => Number(b.project === last) - Number(a.project === last),
+            );
+            showLibrary();
+          }
+          if (added)
+            notifyUpdate(
+              "发现新工程 · " + (added.name || added.project) + "　立即查看 ↗",
+              added.project,
+            );
+        }
+        let changed = false;
+        for (const t of opened) {
+          if (!t.key) continue;
+          const info = index.get(t.key);
+          const updated = !info || info.revision !== t.p.revision;
+          if (!!t.updated !== updated) {
+            changed = true;
+            t.updated = updated;
+          }
+          if (!updated && t.conflict) {
+            t.conflict = false;
+            if (t === current) conflict = false;
+            changed = true;
+          }
+          if (updated && t.dirty) {
+            t.conflict = true;
+            if (t === current && !conflict) {
+              conflict = true;
+              message("外部已更新，已保留本地草稿", true);
+              changed = true;
+            }
+          }
+        }
+        if (changed) projectTabs();
+        if (
+          current?.updated &&
+          !dirty &&
+          !homeOpen() &&
+          index.has(key) &&
+          !drag &&
+          !turning &&
+          !document.querySelector("dialog[open]") &&
+          !editingField() &&
+          !panel.querySelector(":invalid")
+        ) {
+          await load(key);
+        }
+      } catch (e) {
+        if (manual) notifyUpdate(e.message);
+      } finally {
+        checking = false;
+      }
+    }
+    function editingField() {
+      return (
+        panel.contains(document.activeElement) &&
+        document.activeElement.matches(
+          "input,textarea,select,[contenteditable]",
+        )
+      );
+    }
+    $("tabHome").onclick = () => showHome();
+    $("tabNew").onclick = () => create();
+    $("tabRefresh").onclick = () => syncIndex(true);
     let loadTicket = 0;
     function freeze(value) {
-      for (const tag of ["main", "header", "#bar", "#tools", "#sheetbar"])
+      for (const tag of [
+        "#projectBar",
+        "main",
+        "header",
+        "#bar",
+        "#tools",
+        "#sheetbar",
+      ])
         document.querySelector(tag).inert = value;
     }
     async function load(id, force = false) {
-      if (!force && (busy || drag || document.activeElement === $("projects")))
-        return;
-      if (force && dirty && !confirm("放弃未保存的修改？")) {
+      if (!force && (busy || drag)) return;
+      if (force && key !== id && !checkDraft()) return;
+      if (force && key === id && dirty && !confirm("放弃未保存的修改？")) {
         $("projects").value = key || "";
         return;
       }
@@ -4685,7 +5154,7 @@
           if (ticket !== loadTicket || key !== id) return;
           if (status.revision === p.revision) return;
         }
-        const list = await api("list_projects");
+        const list = await api("project_index");
         if (ticket !== loadTicket) return;
         id = id || list[0]?.project;
         if (!id) {
@@ -4697,27 +5166,50 @@
         if (ticket !== loadTicket || (!force && p && key !== id)) return;
         if (!force && p) {
           if (data.revision === p.revision) return;
-          if (dirty || drag || document.querySelector("dialog[open]")) {
+          if (
+            dirty ||
+            drag ||
+            turning ||
+            homeOpen() ||
+            editingField() ||
+            document.querySelector("dialog[open]")
+          ) {
             if (dirty) {
               conflict = true;
-              change();
+              projectTabs();
+              message("外部已更新，已保留本地草稿", true);
             }
             return;
           }
         }
+        const old = p;
         const reset = key !== id || force;
+        if (key !== id || !current) {
+          capture();
+          newTab();
+        }
+        current.updated = false;
         p = data;
         key = id;
         dirty = conflict = false;
         p.layout ??= {};
         renderProjects(list, key);
         arrange();
-        if (reset || !find(sel)) sel = p.cells[0]?.id || p.blocks[0]?.id || "";
+        if (reset || !find(sel)) sel = "";
         if (reset) resetUI();
-        else baseline();
+        else {
+          if (scope && !find(scope)) scope = "";
+          edge = null;
+          baseline();
+        }
         selection = new Set(sel ? [sel] : []);
         draw();
         if (reset) fit();
+        else {
+          view();
+          highlightChanges(old);
+        }
+        focusTab();
         message("● 已同步");
       } catch (e) {
         if (ticket === loadTicket) {
@@ -4800,6 +5292,7 @@
     }
     function workspace() {
       home.hidden = true;
+      focusTab();
       main.inert = false;
       if (key) recent(key);
       libraryObserver?.disconnect();
@@ -4913,6 +5406,7 @@
     async function showHome() {
       if (!checkDraft()) return;
       home.hidden = false;
+      projectTabs();
       main.inert = true;
       $("resume").hidden =
         !p || (offline && !dirty && !p.cells.length && !p.blocks.length);
@@ -4929,7 +5423,10 @@
       try {
         library = offline
           ? [{ project: "demo", name: "人物模拟 · 示例" }]
-          : await api("list_projects");
+          : await api("project_index");
+        seenProjects = new Map(library.map((a) => [a.project, a]));
+        indexString = JSON.stringify(library);
+        renderProjects(library, key);
         const last = recent();
         library.sort(
           (a, b) => Number(b.project === last) - Number(a.project === last),
@@ -5002,17 +5499,9 @@
             mergeFiles([structuredClone(exampleProject)], true);
             return;
           }
-          if (key === a.project && p && dirty) {
-            workspace();
-            return;
-          }
           home.inert = true;
           try {
-            await load(a.project, true);
-            if (key === a.project && p) {
-              workspace();
-              fit();
-            } else $("homeText").textContent = $("msg").textContent;
+            await openProject(a.project);
           } finally {
             home.inert = false;
           }
@@ -5030,7 +5519,7 @@
                       label,
                       "工程名称",
                       async (name) => {
-                        if (dirty && key === a.project)
+                        if (opened.some((t) => t.key === a.project && t.dirty))
                           throw Error("请先返回编辑器保存当前草稿");
                         const data = await api("get_project", {
                           project: a.project,
@@ -5120,7 +5609,7 @@
       $("actions").showModal();
     }
     $("homeBtn").onclick = showHome;
-    $("resume").onclick = workspace;
+    $("resume").onclick = () => activate(current);
     $("searchHome").oninput = showLibrary;
     $("toggleList").onclick = () => {
       $("toggleList").textContent = $("library").classList.toggle("list")
@@ -5138,7 +5627,6 @@
       $("exchange").classList.remove("importOnly");
     };
     function create() {
-      if (dirty && !confirm("放弃未保存的修改？")) return;
       make(
         "新建工程",
         "工程名称",
@@ -5166,6 +5654,7 @@
             throw Error("请检查层数及名称，层名不可重复");
           if (l * b > 2000 || l * (b || 1) * n > 5000)
             throw Error("本次最多创建 2000 个板块、5000 格");
+          capture();
           const old = p;
           $("batchForm").reset();
           p = {
@@ -5195,6 +5684,7 @@
             p = old;
             throw e;
           }
+          newTab();
           sel = key = "";
           conflict = false;
           $("projects").selectedIndex = -1;
@@ -5281,20 +5771,48 @@
     }
 
     $("new").onclick = create;
-    $("projects").onchange = (e) => load(e.target.value, true);
-    $("reload").onclick = () => load(key, true);
-    $("save").onclick = async () => {
+    $("projects").onchange = (e) => openProject(e.target.value);
+    $("reload").onclick = () => (key ? load(key, true) : syncIndex(true));
+    $("saveCopy").onclick = async () => {
+      if (!p || !conflict || main.inert || drag || !checkDraft()) return;
+      const name = prompt(
+        "保留当前草稿为独立工程，原工程不受影响",
+        p.name + " · 本地草稿",
+      );
+      if (!name?.trim()) return;
+      await saveCurrent(name.trim());
+    };
+    $("save").onclick = () => saveCurrent();
+    async function saveCurrent(copyName = "") {
       if (!p || main.inert || drag || !checkDraft()) return;
       loadTicket++;
       busy = false;
       freeze(true);
 
       try {
-        const r = await api("save_project", { project: key, data: p });
+        const data = copyName ? { ...p, name: copyName } : p;
+        if (copyName) {
+          delete data.revision;
+          delete data.blockLocks;
+        }
+        const r = await api("save_project", {
+          project: copyName ? "" : key,
+          data,
+        });
+        if (copyName) {
+          p.name = copyName;
+          delete p.blockLocks;
+        }
         key = r.project;
         recent(key);
         p.revision = r.revision;
         dirty = conflict = false;
+        current.updated = false;
+        if (copyName) {
+          baseline();
+          draw();
+        } else if (lastState) lastState.data.revision = p.revision;
+        projectTabs();
         if (!$("projects").querySelector('option[value="' + key + '"]'))
           $("projects").add(new Option(p.name, key));
         $("projects").value = key;
@@ -5311,7 +5829,7 @@
       } finally {
         freeze(false);
       }
-    };
+    }
     $("add").onclick = () => p && add("");
     function draw() {
       if (!sheets().some((s) => s.id === sheet)) sheet = sheets()[0].id;
@@ -5351,6 +5869,7 @@
             (a.id || "▦") +
             "</code>" +
             esc(a.name) +
+            (p.blockLocks?.[a.id] ? " 🔒" : "") +
             "</button>",
         )
         .join("");
@@ -5527,6 +6046,7 @@
               input.setCustomValidity("");
             } catch {
               dirty = true;
+              projectTabs();
               message("有未完成的 JSON，请修正后保存", true);
               input.setCustomValidity("请填写合法 JSON");
               input.reportValidity();
@@ -5810,6 +6330,159 @@
       s.add(new Option("整个工程", "project"));
       $("sceneBox").showModal();
     };
+    function lockOwner(code, kind, project = p) {
+      if (!code || !project) return "";
+      const board = project.layout?.[code]?.canvas?.board;
+      return (
+        Object.keys(project.blockLocks || {}).find(
+          (k) =>
+            project.blockLocks[k]?.[kind] &&
+            (code.startsWith(k) || board?.startsWith(k)),
+        ) || ""
+      );
+    }
+    function lockPanel() {
+      if (!sel) return;
+      const box = document.createElement("div");
+      box.id = "blockLock";
+      const isBoard = isBlock(sel);
+      for (const [kind, label] of [
+        ["structure", "结构"],
+        ["content", "内容"],
+      ]) {
+        const owner = lockOwner(sel, kind);
+        const own = p.blockLocks?.[sel]?.[kind] === true;
+        if (isBoard && desktop) {
+          const b = document.createElement("button");
+          b.id = "lock-" + kind;
+          b.textContent = own
+            ? "解锁" + label
+            : owner
+              ? owner + " 已锁" + label
+              : "锁定" + label;
+          b.disabled = !!owner && !own;
+          b.onclick = () => toggleLock(sel, kind, label, !own);
+          box.append(b);
+        } else if (owner) {
+          const s = document.createElement("small");
+          s.textContent = owner + " · " + label + "已锁定 ";
+          box.append(s);
+        }
+      }
+      if (box.childNodes.length) panel.append(box);
+    }
+    async function toggleLock(code, kind, label, enabled) {
+      if (!desktop || !checkDraft() || drag || main.inert) return;
+      if (!key || dirty || conflict) {
+        alert("请先保存或处理当前草稿，再修改板块锁。");
+        return;
+      }
+      if (
+        !confirm(
+          (enabled ? "锁定" : "解锁") +
+            "板块 " +
+            code +
+            " 的" +
+            label +
+            "？此操作立即保存，包含下级板块和格子。",
+        )
+      )
+        return;
+      ++loadTicket;
+      busy = false;
+      freeze(true);
+      try {
+        const r = await api("set_block_lock", {
+          project: key,
+          code,
+          kind,
+          enabled,
+          revision: p.revision,
+          layout: p.layout,
+        });
+        if (Object.keys(r.blockLocks).length) p.blockLocks = r.blockLocks;
+        else delete p.blockLocks;
+        p.revision = r.revision;
+        current.updated = false;
+        baseline();
+        draw();
+        projectTabs();
+        message(code + " · " + label + (enabled ? "已锁定" : "已解锁"));
+      } catch (e) {
+        alert(e.message);
+      } finally {
+        freeze(false);
+      }
+    }
+    function guardedChange(old, next) {
+      if (!old?.blockLocks) return "";
+      if (json(old.blockLocks) !== json(next.blockLocks)) return "板块锁";
+      const shape = new Set([
+        "id",
+        "dependencies",
+        "relations",
+        "links",
+        "freePool",
+        "parent",
+        "board",
+        "layer",
+      ]);
+      function sig(q, code, kind) {
+        const inside = (k) =>
+          k?.startsWith(code) || q.layout?.[k]?.canvas?.board?.startsWith(code);
+        const rows = {},
+          layers = new Set();
+        for (const item of [...q.blocks, ...q.cells]) {
+          const id = item.id,
+            pos = q.layout?.[id],
+            c = pos?.canvas;
+          if (inside(id)) {
+            const rec = Object.fromEntries(
+              Object.entries(item).filter(
+                ([k]) => shape.has(k) === (kind === "structure"),
+              ),
+            );
+            if (kind === "structure") {
+              rec.position = pos;
+              layers.add(c?.layer);
+            }
+            rows[id] = rec;
+          } else if (kind === "structure") {
+            const incoming = [...(item.dependencies || [])].filter(inside);
+            const related = Object.entries(item.relations || {}).filter(([k]) =>
+              inside(k),
+            );
+            if (incoming.length || related.length || inside(c?.jumpCode)) {
+              rows[id] = [
+                incoming,
+                incoming.map((k) => item.links?.[k]),
+                related,
+                inside(c?.jumpCode) ? [c.jump, c.jumpCode] : null,
+              ];
+            }
+          }
+        }
+        if (kind === "content")
+          rows.rules = (q.constraints || []).filter((r) =>
+            r.targets.some((t) => matches(t, code) || inside(t)),
+          );
+        else
+          rows.layers = (q.canvasLayers || [])
+            .map((l, i) =>
+              layers.has(l.id) || (i === 0 && layers.has(undefined))
+                ? [i, l.id]
+                : null,
+            )
+            .filter(Boolean);
+        return json(rows);
+      }
+      for (const [code, flags] of Object.entries(old.blockLocks)) {
+        for (const kind of ["structure", "content"])
+          if (flags[kind] && sig(old, code, kind) !== sig(next, code, kind))
+            return code + " · " + (kind === "structure" ? "结构" : "内容");
+      }
+      return "";
+    }
     function detail() {
       const a = find(sel) || p,
         isCell = p.cells.includes(a);
@@ -5825,10 +6498,25 @@
         info.textContent = readinessLabel(a);
         panel.append(info);
       }
+      lockPanel();
       if (sel && spatial()) atlasDetails();
       if (sel && activeMode === "sheet") sheetTools(a);
       if (sel) designPanel(a);
+      const begin = panel.childNodes.length;
       fieldsPanel(a, ownerFor(sel));
+      const endFields = panel.childNodes.length;
+      if (lockOwner(sel, "content")) {
+        for (const child of Array.from(panel.childNodes).slice(
+          begin,
+          endFields,
+        )) {
+          if (child.matches?.("input,textarea,button,select"))
+            child.disabled = true;
+          child
+            .querySelectorAll?.("input,textarea,button,select")
+            .forEach((n) => (n.disabled = true));
+        }
+      }
       function btn(s, fn, cls = "") {
         const b = document.createElement("button");
         b.textContent = s;
@@ -5909,7 +6597,7 @@
         if (sel) btn("＋ 文件格子", () => add(sel, true), "primary");
         if (sel) {
           if (activeMode !== "level")
-            btn(p.layout[sel]?.fold ? "展开" : "折叠", () => toggleFold(sel));
+            btn(folded(sel) ? "展开" : "折叠", () => toggleFold(sel));
         }
       }
       if (sel && (!isCell || activeMode === "level")) {
@@ -6048,6 +6736,14 @@
           "danger",
         );
       }
+      if (lockOwner(sel, "structure")) {
+        for (const child of Array.from(panel.childNodes).slice(endFields)) {
+          if (child.matches?.("button,select")) child.disabled = true;
+          child
+            .querySelectorAll?.("button,select")
+            .forEach((n) => (n.disabled = true));
+        }
+      }
     }
     function view() {
       world.style.transform =
@@ -6116,7 +6812,7 @@
             frame = shapes()[prefix];
           if (prefix)
             for (let k = prefix; k; k = parent(k))
-              if (p.layout[k]) p.layout[k].fold = false;
+              if (p.layout[k]) folds.set(k, false);
           const anchor =
             point ||
             (frame ? { x: frame.x + 28, y: frame.y + 66 } : { x: 0, y: 0 });
@@ -6556,6 +7252,8 @@
         }
         lastPress = { id, time: performance.now(), x: e.clientX, y: e.clientY };
       } else if (activeMode !== "sheet") lastPress = {};
+      if (op === "add" && lockOwner(id, "structure"))
+        return notifyUpdate("结构已锁定");
       if (op === "add") {
         add(id, true);
         return;
@@ -6588,6 +7286,11 @@
       };
       canvas.setPointerCapture(e.pointerId);
       if (!id) return;
+      if (lockOwner(id, "structure")) {
+        choose(id);
+        drag.kind = "noop";
+        return;
+      }
       if (e.target.closest(".port")) {
         drag.kind = "wire";
         return;
@@ -6615,11 +7318,15 @@
             if (boardOf(t.id) === k && layerOf(t.id) === sheet) ids.add(t.id);
         } else if (activeMode !== "level" && isBlock(k))
           for (const t of all()) if (t.id.startsWith(k)) ids.add(t.id);
+      if ([...ids].some((k) => lockOwner(k, "structure"))) {
+        drag.kind = "noop";
+        return;
+      }
       drag.kind = "move";
       drag.orig = [...ids].map((k) => [
         k,
         activeMode === "sheet"
-          ? { ...sheetPos(k) }
+          ? { ...(p.layout[k]?.canvas || p.layout[k] || frames[k]) }
           : activeMode === "level"
             ? { ...frames[k] }
             : p.layout[k] || frames[k],
@@ -6816,7 +7523,7 @@
 
     window.onbeforeunload = (e) => {
       if (desktop) return;
-      if (dirty) {
+      if (hasDrafts()) {
         e.preventDefault();
         e.returnValue = true;
       }
@@ -7098,13 +7805,17 @@
         )
       )
         return;
-      if (fresh && dirty && !confirm("放弃当前未保存的修改？")) return;
+      if (fresh) {
+        delete q.blockLocks;
+        capture();
+        newTab();
+      }
       loadTicket++;
       busy = false;
       p = q;
       if (fresh) {
-        workspace();
         key = "";
+        workspace();
         conflict = false;
         $("projects").selectedIndex = -1;
       }
@@ -7325,9 +8036,24 @@
     $("autoTail").onchange = () => {
       $("tailPort").disabled = $("autoTail").checked;
     };
+    // Remember only a local UI preference. A fresh grant still needs confirmation.
+    function relayPref(name) {
+      return "grid.relay.v1." + name.trim().toLowerCase();
+    }
+    function restoreRelay() {
+      const name = $("grantName").value.trim();
+      try {
+        $("relayClient").checked =
+          !!name && localStorage.getItem(relayPref(name)) === "on";
+      } catch {
+        $("relayClient").checked = false;
+      }
+    }
+    $("grantName").addEventListener("input", restoreRelay);
     $("authScope").onchange = () => {
       const named = $("authScope").value === "key";
       $("peer").hidden = named;
+      $("relayOption").hidden = !named;
       $("grantName").hidden = !named;
       $("scopeHint").textContent = named
         ? "能访问服务地址并持有密钥的客户端均可使用，请仅交给可信客户端。"
@@ -7353,15 +8079,26 @@
       const form = $("remotePanel");
       form.disabled = true;
       try {
-        const state = await api("remote", {
+        const request = {
           action,
           ip,
           write,
           scope: $("authScope").value,
+          relay: $("relayClient").checked,
           name: $("grantName").value.trim(),
           proxy: $("proxyOrigin").value.trim().replace(/\/$/, ""),
           port: $("autoTail").checked ? "auto" : $("tailPort").value,
-        });
+        };
+        const state = await api("remote", request);
+        if (action === "grant" && state.token && request.scope === "key") {
+          try {
+            if (request.relay && !request.proxy)
+              localStorage.setItem(relayPref(request.name), "on");
+            else localStorage.removeItem(relayPref(request.name));
+          } catch {
+            output.textContent = "无法记住中转偏好，下次授权请重新确认。";
+          }
+        }
         showEvents(state);
         if (state.network) {
           $("tailIP").textContent = state.network.self;
@@ -7392,7 +8129,7 @@
             title +
             " · " +
             (g.write ? "读写" : "只读") +
-            (g.proxy ? " · " + g.proxy : "");
+            (g.proxy ? " · " + g.proxy : g.relay ? " · AI 中转" : "");
           const rotate = document.createElement("button");
           rotate.textContent = "换密钥";
           rotate.onclick = () => {
@@ -7410,6 +8147,7 @@
         if (state.token && remoteBox.open) {
           $("grantName").value = "";
           $("proxyOrigin").value = "";
+          $("relayClient").checked = false;
           $("secret").value = state.token;
           $("secretBox").hidden = false;
           $("mode").value = "read";
@@ -7421,6 +8159,7 @@
       }
     }
     $("remoteButton").onclick = async () => {
+      restoreRelay();
       remoteBox.showModal();
       await remoteAction("status");
       if (remoteBox.open) await remoteAction("scan");
@@ -7444,13 +8183,18 @@
             (named
               ? "持有密钥即可访问，不限制设备。"
               : "该设备的旧密钥将失效。") +
-            (proxy ? " 可信代理 " + proxy : ""),
+            (proxy
+              ? " 可信代理 " + proxy
+              : named && $("relayClient").checked
+                ? " 允许 AI 中转改写 Host（本机按授权名称记住选项）。"
+                : ""),
         )
       )
         remoteAction("grant", ip, write);
     };
     remoteBox.onclose = () => {
       $("proxyOrigin").value = "";
+      $("relayClient").checked = false;
       $("mode").value = "read";
       $("secret").value = "";
       $("secretBox").hidden = true;
@@ -7472,6 +8216,7 @@
           output("full");
           draftNotice();
           dirty = false;
+          projectTabs();
           message("离线 · 已请求下载");
         } catch (e) {
           alert(e.message);
@@ -7647,14 +8392,10 @@
       main.classList.add("leftOff");
       requestAnimationFrame(fit);
     }
-    setInterval(() => {
-      if (
-        key &&
-        !homeOpen() &&
-        !document.querySelector("dialog[open]") &&
-        !document.querySelector("main").inert
-      )
-        load(key);
-    }, 2500);
+    $("tabRefresh").hidden = offline;
+    if (!offline) {
+      setInterval(syncIndex, 2000);
+      window.addEventListener("focus", () => syncIndex());
+    }
   </script>
 </html>

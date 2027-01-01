@@ -22,6 +22,7 @@ with sync_playwright() as pw:
     }""")
     t.click('#homeRemote')
     t.fill('#grantName','Muse')
+    t.check('#relayClient')
     t.check('#autoTail')
     t.click('#grant')
     t.wait_for_selector('#secret')
@@ -32,7 +33,16 @@ with sync_playwright() as pw:
     assert t.input_value('#secret')=='rotate'
     t.click('#grants button:text("撤销")')
     assert t.locator('#grants section').count()==0
+    t.fill('#grantName','muse')
+    assert t.is_checked('#relayClient')
+    t.fill('#grantName','different')
+    assert not t.is_checked('#relayClient')
     t.select_option('#authScope','device')
     assert t.is_visible('#peer') and not t.is_visible('#grantName')
+    t.reload()
+    t.click('#homeRemote')
+    t.fill('#grantName','Muse')
+    assert t.is_checked('#relayClient')
+    assert t.evaluate("localStorage.getItem('grid.relay.v1.muse')")== 'on'
     print("remote panel pass")
     b.close()

@@ -70,11 +70,14 @@ func byCode(op string, a M) any {
 		if code == "" {
 			out["revision"] = rev(rules(p))
 		}
-		return out
+		return withLocks(out, p, code)
 	case "set_constraints":
 		check(a["revision"] == rev(rules(p)), "约束已变化，请重新读取")
 		p["constraints"] = arr(a["constraints"])
 		valid(p)
+		if p["blockLocks"] != nil {
+			enforceLocks(read(id), p)
+		}
 		save(id, p)
 		return M{"revision": rev(rules(p))}
 	}
@@ -95,6 +98,9 @@ func byCode(op string, a M) any {
 		}
 		patchObject(t, changes)
 		valid(p)
+		if p["blockLocks"] != nil {
+			enforceLocks(read(id), p)
+		}
 		save(id, p)
 		fallthrough
 	case "get_by_code":
@@ -105,7 +111,7 @@ func byCode(op string, a M) any {
 		if v.active() {
 			out["context"] = v.context(p, code)
 		}
-		return out
+		return withLocks(out, p, code)
 	case "get_block":
 		check(block.MatchString(code), "需要板块编码")
 		out := M{"constraints": filterRules(p, code, true)}
@@ -122,7 +128,7 @@ func byCode(op string, a M) any {
 		if v.active() {
 			result["context"] = v.context(p, code)
 		}
-		return result
+		return withLocks(result, p, code)
 	case "get_design":
 		out := (view{}).context(p, code)
 		out["main"] = t
@@ -176,7 +182,7 @@ func byCode(op string, a M) any {
 		}
 		out["dependencies"] = refs
 		out["dependents"] = users
-		return out
+		return withLocks(out, p, code)
 	case "export_task":
 		check(cell.MatchString(code), "请选择文件编码")
 		references, users := []M{}, []M{}
@@ -196,7 +202,7 @@ func byCode(op string, a M) any {
 		out["dependencies"] = references
 		out["dependents"] = users
 		out["readiness"] = readiness(t)
-		return out
+		return withLocks(out, p, code)
 	}
 	panic("未知操作")
 }

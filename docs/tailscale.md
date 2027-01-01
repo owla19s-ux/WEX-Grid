@@ -1,4 +1,4 @@
-# 通过 Tailscale 访问 WEX-Grid 0.6.2
+# 通过 Tailscale 访问 WEX-Grid 0.7.0
 
 Windows 主机要能运行 `tailscale status --json`。桌面工作台不依赖网络端口，本机 AI 和远程访问分别管理。远程访问默认关闭。
 
@@ -6,9 +6,10 @@ Windows 主机要能运行 `tailscale status --json`。桌面工作台不依赖�
 
 1. 在桌面工作台打开「远程访问」。核对本机 Tailscale 地址。默认端口为 8766，可自定义或勾选自动选择空闲端口。占用时不要把旧服务的地址交给客户端。
 2. 选择「独立密钥 · 不限设备」，填写 Muse。首次建议只读。读写权限涉及全部工程，包括需求和约束。若要变更权限，请撤销旧授权后重新创建。
-3. 通常留空代理设置。若可信中转改写 Host 或 Origin，在生成前填入准确的 HTTPS 来源（例如 `https://relay.example.com`），不含路径。只允许该授权的 Bearer POST 请求使用该地址。请勿填写不可信或公开共享的代理。
-4. 点击授权，复制仅显示一次的密钥，安全交给客户端。使用生成后显示的实际服务地址，加上 `/mcp` 或 `/api/list_projects`，不要把密钥放进 URL、日志或工程。
-5. 用 POST 请求 `/api/list_projects`，请求体为 `{}`，请求头如下。
+3. 一般保留默认校验。如果 Muse 必须手工改 Host 才能连接，可在创建独立密钥时勾选 **允许 AI 中转改写 Host**。此选项只适用于带有效 Bearer 密钥的 JSON POST 请求，路径为 `/mcp` 或 `/api/` 下的工具，请求不能携带 Origin 或 Sec-Fetch-Mode。它允许变化的 Host，不适用于 Basic、浏览器和指定设备模式。只向能保护密钥的中转授权。请先输入名称再勾选。本机按授权名称记住中转选项，不保存密钥。服务重启后输入相同名称可恢复该选项，需确认权限并重新生成密钥。建议保持固定端口及稳定的 Tailscale 主机地址。
+4. 若代理添加 Origin，或需要限定代理地址，改为填写准确的可信 HTTPS 来源（例如 `https://relay.example.com`），不含路径。这会关闭宽松的 Host 兼容，额外只允许该来源。更换代理设置需撤销并重新授权。
+5. 点击授权，复制仅显示一次的密钥，安全交给客户端。使用生成后显示的实际服务地址，加上 `/mcp` 或 `/api/list_projects`，不要把密钥放进 URL、日志或工程。
+6. 用 POST 请求 `/api/list_projects`，请求体为 `{}`，请求头如下。
 
 ```http
 Authorization: Bearer <独立密钥>

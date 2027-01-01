@@ -25,7 +25,7 @@ func TestTailscaleDiscovery(t *testing.T) {
 func TestRemotePermissions(t *testing.T) {
 	host := "100.64.1.1:8766"
 	peer := "100.64.1.2"
-	m := &remoteAccess{server: &http.Server{Addr: host}, grants: map[string]grant{peer: {false, "secret", ""}, "100.64.1.3": {true, "other", ""}}}
+	m := &remoteAccess{server: &http.Server{Addr: host}, grants: map[string]grant{peer: {token: "secret"}, "100.64.1.3": {Write: true, token: "other"}}}
 	request := func(path, body string) *http.Request {
 		r := httptest.NewRequest("POST", "http://"+host+path, strings.NewReader(body))
 		r.RemoteAddr = peer + ":3000"
@@ -224,6 +224,43 @@ func TestIndependentGrants(t *testing.T) {
 	for _, s := range []string{reader, writer, rotated, deviceKey} {
 		if strings.Contains(string(status), s) {
 			t.Fatal("secret leaked in status")
+		}
+	}
+}
+
+func TestBearerRelayScope(t *testing.T) {
+	m := new(remoteAccess)
+	defer m.control(M{"action": "stop"})
+	lookup := func() (network, error) { return network{"127.0.0.1", nil}, nil }
+	state := m.manage(M{"action": "grant", "scope": "key", "name": "Muse", "port": "auto", "relay": true}, lookup)
+	key := str(state["token"])
+	for _, c := range []struct {
+		path, origin, auth string
+		want               int
+	}{
+		{"/api/list_projects", "", "bearer  " + key, 200},
+		{"/mcp", "", "Bearer " + key, 200},
+		{"/api/save_project", "", "Bearer " + key, 403},
+		{"/api/remote", "", "Bearer " + key, 403},
+		{"/api/list_projects", "https://third.example", "Bearer " + key, 403},
+		{"/api/list_projects", "", "Bearer wrong", 403},
+		{"/api/list_projects", "", "basic", 403},
+		{"/api/list_projects", "", "", 403},
+	} {
+		r := httptest.NewRequest("POST", "https://cloud.example"+c.path, strings.NewReader(`{"method":"tools/list"}`))
+		r.Header.Set("Content-Type", "application/json")
+		if c.auth == "basic" {
+			r.SetBasicAuth("grid", key)
+		} else {
+			r.Header.Set("Authorization", c.auth)
+		}
+		if c.origin != "" {
+			r.Header.Set("Origin", c.origin)
+		}
+		w := httptest.NewRecorder()
+		m.ServeHTTP(w, r)
+		if w.Code != c.want {
+			t.Errorf("%s got %d want %d", c.path, w.Code, c.want)
 		}
 	}
 }

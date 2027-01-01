@@ -64,6 +64,59 @@ with tempfile.TemporaryDirectory() as temp, socket.socket() as busy, sync_playwr
                 json.dumps(data).encode(),{'Content-Type':'application/json'}),timeout=3))
         assert len(post('/api/get_project',{'project':key})['cells'])==60
         assert 'result' in post('/mcp',{'jsonrpc':'2.0','id':1,'method':'tools/list'})
+        # Simulate an AI writing over HTTP while several projects stay open.
+        t.click('#save')
+        t.wait_for_function("!dirty && !!key && !document.querySelector('main').inert",timeout=5000)
+        first=t.evaluate('key')
+        t.evaluate("choose('A')")
+        for kind in ('structure','content'):
+            t.click('#lock-'+kind,timeout=4000)
+            t.wait_for_function("kind=>p.blockLocks?.A?.[kind]===true",arg=kind,timeout=4000)
+        t.evaluate("choose('A001')")
+        assert t.evaluate("!!lockOwner(sel,'structure')&&!!lockOwner(sel,'content')&&!dirty")
+        assert t.locator('#name').is_disabled()
+        t.evaluate("p.layout.A001.x+=20;change()")
+        assert t.evaluate("p.layout.A001.x===lastState.data.layout.A001.x && !dirty")
+        t.evaluate("choose('A')")
+        for kind in ('structure','content'):
+            t.click('#lock-'+kind,timeout=4000)
+            t.wait_for_function("kind=>!p.blockLocks?.A?.[kind]",arg=kind,timeout=4000)
+        assert t.evaluate("!dirty")
+        t.evaluate("rotateView(-36,44);zoom(1.17)")
+        pose=t.evaluate("[x,y,z,activeMode,viewAngles.iso]")
+        assert not t.evaluate("dirty")
+        t.evaluate("id=>openProject(id)",key)
+        assert t.locator('.projectTab').count()==2
+        t.evaluate("setMode('all');toggleFold('A')")
+        assert not t.evaluate("dirty")
+        t.evaluate("p.description='unsaved';change()")
+        t.click(f'.projectTab[data-key="{first}"]')
+        assert t.evaluate('[x,y,z,activeMode,viewAngles.iso]')==pose
+        assert t.evaluate('!dirty&&hasDrafts()')
+        def update(id,title):
+            data=post('/api/get_project',{'project':id,'layout':True})
+            data['cells'][0]['name']=title
+            post('/api/save_project',{'project':id,'data':data})
+        update(first,'External change')
+        t.wait_for_function("p.cells[0].name==='External change'",timeout=6000)
+        assert t.evaluate('[x,y,z,activeMode,viewAngles.iso]')==pose
+        update(key,'conflict')
+        t.wait_for_function("opened.some(t=>t.conflict)",timeout=6000)
+        t.click(f'.projectTab[data-key="{key}"]')
+        assert t.evaluate("dirty&&conflict&&p.description==='unsaved'&&folded('A')")
+        t.click('#tabHome')
+        new_id=post('/api/save_project',{'data':{'name':'Live new','blocks':[],'cells':[]}})['project']
+        t.wait_for_selector(f'#library [data-key="{new_id}"]',timeout=6000)
+        assert t.evaluate('key')==key
+        t.click(f'.projectTab[data-key="{first}"]')
+        assert t.evaluate("!dirty&&hasDrafts()")
+        t.click(f'.projectTab[data-key="{key}"]')
+        assert t.is_visible("#saveCopy")
+        t.evaluate("()=>saveCurrent('local copy')")
+        assert t.evaluate("!dirty && p.name==='local copy'")
+        assert post('/api/get_project',{'project':key})['cells'][0]['name']=='conflict'
+        t.click('.projectTab.chosen .tabClose')
+        assert t.evaluate("key") == first
         stopped=t.evaluate("()=>api('ai',{action:'apply',port:'',enabled:false})")
         assert not stopped['active'] and stopped['port']==port
         assert t.evaluate("async id=>(await api('get_project',{project:id})).blocks.length",key)==15

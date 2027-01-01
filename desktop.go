@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -78,6 +79,8 @@ func (a *localAI) reply(req nativeRequest) (res M) {
 	switch req.Action {
 	case "folders", "write_export":
 		res["result"] = localFiles(req.Action, q)
+	case "set_block_lock":
+		res["result"] = setBlockLock(q)
 	case "remote":
 		res["result"] = remote.control(q)
 	case "activity":
@@ -141,9 +144,33 @@ func desktopSession(in io.Reader, out io.Writer) {
 	}
 	in = reader
 	d, enc := json.NewDecoder(in), json.NewEncoder(out)
+	var outLock sync.Mutex
+	send := func(v M) error { outLock.Lock(); defer outLock.Unlock(); return enc.Encode(v) }
+	done := make(chan struct{})
+	defer close(done)
+	watching := false
 	for {
 		var req nativeRequest
-		if d.Decode(&req) != nil || enc.Encode(a.reply(req)) != nil {
+		if d.Decode(&req) != nil {
+			return
+		}
+		if req.Action == "watch" && !watching {
+			watching = true
+			go func() {
+				for {
+					select {
+					case <-done:
+						return
+					case <-savedSignal:
+						if send(M{"event": "saved"}) != nil {
+							return
+						}
+					}
+				}
+			}()
+			continue
+		}
+		if send(a.reply(req)) != nil {
 			return
 		}
 	}

@@ -202,6 +202,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         t.wait_for_function("document.querySelector('#historyList').textContent.includes('get_design')")
         t.click('#aiInfo button:text("关闭")')
         t.click(f'[data-key={current}] .openProject')
+        assert t.evaluate("scope==='CA'&&sel==='CA001'&&!dirty")
+        t.evaluate("enter('')")
         t.click('.layer[data-id=C] .foot')
         assert t.evaluate("frames.CA.y")==cy
         t.click('#homeBtn')
