@@ -19,11 +19,16 @@ with tempfile.TemporaryDirectory() as temp, socket.socket() as busy, sync_playwr
         t.on('pageerror',lambda e:print('error',e))
         t.on('dialog',lambda d:(print(d.message),d.accept()))
         t.expose_function('exchange',exchange)
-        t.evaluate("""window.chrome={webview:{
+        t.add_init_script("""window.chrome.webview={
           addEventListener:(k,cb)=>window.receive=cb,
-          postMessage:msg=>exchange(msg).then(data=>receive({data}))
-        }}""")
-        t.set_content(pathlib.Path('index.html').read_text().replace('<html lang="zh-CN">','<html lang="zh-CN" data-desktop>'))
+          postMessage:msg=>msg==="grid:connected" ? window.ack=true : exchange(msg).then(data=>receive({data}))
+        }""")
+        url='https://wex-grid.invalid/index.html'
+        html=pathlib.Path('index.html').read_text().replace('<html lang="zh-CN">','<html lang="zh-CN" data-desktop>')
+        t.route(url,lambda route:route.fulfill(content_type="text/html; charset=utf-8",body=html))
+        t.goto(url)
+        t.wait_for_function("window.ack && document.documentElement.dataset.boot==='ok'",timeout=5000)
+        assert t.locator('#home').is_visible()
         t.wait_for_function("document.querySelector('#health').textContent.includes('端口不可用')",timeout=5000)
         t.click('#wexDemo',timeout=3000)
         assert t.evaluate('p.cells.length')==60
@@ -40,8 +45,15 @@ with tempfile.TemporaryDirectory() as temp, socket.socket() as busy, sync_playwr
                 json.dumps(data).encode(),{'Content-Type':'application/json'}),timeout=3))
         assert len(post('/api/get_project',{'project':key})['cells'])==60
         assert 'result' in post('/mcp',{'jsonrpc':'2.0','id':1,'method':'tools/list'})
-        assert not t.evaluate("port=>api('ai',{action:'apply',port,enabled:false})",port)['active']
+        stopped=t.evaluate("()=>api('ai',{action:'apply',port:'',enabled:false})")
+        assert not stopped['active'] and stopped['port']==port
         assert t.evaluate("async id=>(await api('get_project',{project:id})).blocks.length",key)==15
+        assert t.evaluate("""async()=>{
+            window.chrome.webview.postMessage=()=>{};
+            const result=api('list_projects').catch(e=>e.message);
+            disconnectCore();
+            return (await result).includes('断开') && !pending.size;
+        }""")
         browser.close()
     finally:
         proc.stdin.close()

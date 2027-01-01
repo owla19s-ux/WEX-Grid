@@ -1,4 +1,6 @@
-# WEX-Grid 0.6.0 · Windows x64 安装版
+# WEX-Grid 0.6.1 · Windows x64 安装版
+ 
+桌面版启动诊断见 `%LOCALAPPDATA%\WEX-Grid\startup.log`。首页使用应用内拦截的 wex-grid.invalid 地址，无需联网。窗口在页面初始化并收到后台往返确认后才显示就绪。若卡住，请记录顶部提示和最近一次启动日志。关闭窗口会保留在托盘，升级前需在托盘中退出。
 
 安装需要 .NET Framework 4.8 和 [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。安装程序未签名，安装到当前用户的 %LOCALAPPDATA%\Programs\WEX-Grid。升级或卸载前先从托盘退出。卸载保留目录设置和用户工程。源码构建见 desktop/build.ps1。
 

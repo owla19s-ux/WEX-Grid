@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <meta name="viewport" content="width=device-width,initial-scale=1" /><meta
     charset="utf-8"
-  /><title>WEX Grid 0.6.0 · 工程设计</title>
+  /><title>WEX Grid 0.6.1 · 工程设计</title>
   <style>
     * {
       box-sizing: border-box;
@@ -1206,7 +1206,7 @@
   <div id="home">
     <nav>
       <div class="wrap">
-        <b><i>⊞</i> WEX Grid 0.6.0</b><span>工程工作台</span
+        <b><i>⊞</i> WEX Grid 0.6.1</b><span>工程工作台</span
         ><small id="homeMode"></small
         ><button id="resume" hidden>继续编辑 →</button>
       </div>
@@ -1406,7 +1406,7 @@
     <div id="choices"></div>
   </dialog>
   <header>
-    <button id="homeBtn" title="工程首页">▦ 工程首页 · 0.6.0</button>　<select
+    <button id="homeBtn" title="工程首页">▦ 工程首页 · 0.6.1</button>　<select
       id="projects"
     ></select
     ><button id="new">＋ 工程</button><span id="msg"></span
@@ -1988,23 +1988,34 @@
     }
     const desktop = document.documentElement.hasAttribute("data-desktop");
     const pending = new Map();
-    let ticket = 0;
+    let ticket = 0, disconnected = false;
+    function disconnectCore(){
+      disconnected=true;
+      for(const cb of pending.values())cb.reject(Error("后台已断开，请先复制未保存的内容"));
+      pending.clear();
+    }
     if (desktop)
       window.chrome.webview.addEventListener("message", (e) => {
         const m = parseData(e.data),
           cb = pending.get(m.id);
         if (!cb) return;
         pending.delete(m.id);
+        if(!document.documentElement.dataset.connected){
+          document.documentElement.dataset.connected="yes";
+          window.chrome.webview.postMessage("grid:connected");
+        }
         if (m.error) cb.reject(Error(m.error));
         else cb.resolve(m.result);
       });
     async function api(action, args = {}) {
       if (desktop)
         return new Promise((resolve, reject) => {
+          if(disconnected)return reject(Error("后台已停止，请从托盘重启"));
           const id = ++ticket;
+          const body=json(args);
           pending.set(id, { resolve, reject });
           window.chrome.webview.postMessage(
-            JSON.stringify({ id, action, body: json(args) }),
+            JSON.stringify({ id, action, body }),
           );
         });
       const r = await fetch("/api/" + action, {
@@ -7341,11 +7352,12 @@
       for (const id of ["aiStart", "aiStop"])
         $(id).onclick = async () => {
           try {
-            await api("ai", {
+            const applied=await api("ai", {
               action: "apply",
               enabled: id === "aiStart",
               port: $("aiPort").value,
             });
+            $("aiPort").value=applied.port;
             await refreshAI();
           } catch (e) {
             alert(e.message);
@@ -7487,6 +7499,7 @@
       mergeFiles([draft], true);
     };
     showHome();
+    if(desktop)document.documentElement.dataset.boot="ok";
     if (document.documentElement.hasAttribute("data-preview")) {
       $("crossDemo").click();
       main.classList.add("leftOff");

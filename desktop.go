@@ -81,6 +81,12 @@ func (a *localAI) reply(req nativeRequest) (res M) {
 	case "ai":
 		if q["action"] == "apply" {
 			port, e := strconv.Atoi(fmt.Sprint(q["port"]))
+			if q["enabled"] == false {
+				port, e = a.Port, nil
+				if port < 1024 || port > 65535 || port == 8766 {
+					port = 8765
+				}
+			}
 			check(e == nil && port >= 1024 && port <= 65535 && port != 8766, "端口须为 1024–65535，8766 留给远程服务")
 			b, _ := json.Marshal(localAI{Port: port, Enabled: q["enabled"] == true})
 			check(os.WriteFile("wex-ai.json", b, 0600) == nil, "无法保存设置")
