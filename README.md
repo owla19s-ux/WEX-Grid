@@ -1,4 +1,4 @@
-# WEX-Grid 0.3.0 · Windows x64 试用版
+# WEX-Grid 0.3.1 · Windows x64 试用版
 [工作台操作指南](docs/workbench.md)
 
 [场景切换、字段目录和按需输出](docs/scenarios.md) · [150 条候选字段](docs/field-system-v0.1.md)

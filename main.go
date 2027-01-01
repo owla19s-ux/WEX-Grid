@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -198,7 +199,7 @@ func save(id string, p M) M {
 func mcp(q M) any {
 	switch q["method"] {
 	case "initialize":
-		return M{"protocolVersion": "2025-03-26", "capabilities": M{"tools": M{}}, "serverInfo": M{"name": "WEX-Grid", "version": "0.3.0"}}
+		return M{"protocolVersion": "2025-03-26", "capabilities": M{"tools": M{}}, "serverInfo": M{"name": "WEX-Grid", "version": "0.3.1"}}
 	case "ping":
 		return M{}
 	case "tools/list":
@@ -333,8 +334,21 @@ func dispatch(w http.ResponseWriter, r *http.Request, external, readOnly bool) {
 	enc.Encode(result)
 }
 func main() {
+	defer func() {
+		if problem := recover(); problem != nil {
+			startupError(fmt.Sprint(problem))
+			os.Exit(1)
+		}
+	}()
+	ln, err := net.Listen("tcp", "127.0.0.1:8765")
+	if err != nil {
+		startupError("无法监听 8765 端口。" + portOwner() + "\n" + err.Error())
+		os.Exit(1)
+	}
+	defer ln.Close()
 	initPaths()
-	server := http.Server{Addr: "127.0.0.1:8765", Handler: http.HandlerFunc(serve), ReadHeaderTimeout: 5 * time.Second}
+	server := http.Server{Handler: http.HandlerFunc(serve), ReadHeaderTimeout: 5 * time.Second}
 	fmt.Println("http://127.0.0.1:8765")
-	panic(server.ListenAndServe())
+	go openWorkbench()
+	panic(server.Serve(ln))
 }
