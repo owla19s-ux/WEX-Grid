@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <meta name="viewport" content="width=device-width,initial-scale=1" /><meta
     charset="utf-8"
-  /><title>WEX Grid 0.6.1 · 工程设计</title>
+  /><title>WEX Grid 0.6.2 · 工程设计</title>
   <style>
     * {
       box-sizing: border-box;
@@ -236,6 +236,30 @@
       border: 0;
       padding: 0;
       margin: 0;
+    }
+    #remoteBox {
+      width: min(690px, 94vw);
+      max-height: 90vh;
+      overflow: auto;
+    }
+    #remotePanel {
+      min-width: 0;
+    }
+    #remoteBox details {
+      margin: 12px 0;
+    }
+    #remoteBox summary {
+      cursor: pointer;
+      color: #106c66;
+    }
+    #diagnostics {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-size: 13px;
+    }
+    #grants section {
+      overflow-wrap: anywhere;
+      flex-wrap: wrap;
     }
     #remoteBox p {
       line-height: 1.7;
@@ -1206,7 +1230,7 @@
   <div id="home">
     <nav>
       <div class="wrap">
-        <b><i>⊞</i> WEX Grid 0.6.1</b><span>工程工作台</span
+        <b><i>⊞</i> WEX Grid 0.6.2</b><span>工程工作台</span
         ><small id="homeMode"></small
         ><button id="resume" hidden>继续编辑 →</button>
       </div>
@@ -1315,6 +1339,7 @@
         max="65535"
         style="width: 95px"
       /><button id="aiStart">启用 / 应用</button
+      ><button id="aiAuto">自动选空闲端口</button
       ><button id="aiStop">关闭本机接口</button>
       <p id="aiIssue" style="color: #ac452b; overflow-wrap: anywhere"></p>
     </div>
@@ -1406,7 +1431,7 @@
     <div id="choices"></div>
   </dialog>
   <header>
-    <button id="homeBtn" title="工程首页">▦ 工程首页 · 0.6.1</button>　<select
+    <button id="homeBtn" title="工程首页">▦ 工程首页 · 0.6.2</button>　<select
       id="projects"
     ></select
     ><button id="new">＋ 工程</button><span id="msg"></span
@@ -1424,6 +1449,23 @@
     <p>服务地址　<strong id="remoteURL">查询中</strong></p>
     <fieldset id="remotePanel">
       <div id="grants"></div>
+      <p>本机 Tailscale 地址　<strong id="tailIP">正在查询</strong></p>
+      <p>
+        <label
+          >远程端口
+          <input
+            id="tailPort"
+            type="number"
+            min="1024"
+            max="65535"
+            value="8766"
+            style="width: 96px"
+        /></label>
+        <label><input type="checkbox" id="autoTail" /> 自动选择空闲端口</label>
+      </p>
+      <small
+        >授权后请使用上方实际服务地址。更换端口前请先关闭全部远程访问。</small
+      >
       <section>
         <button onclick="remoteAction('scan')">刷新设备</button
         ><button id="stopRemote" class="danger" onclick="remoteAction('stop')">
@@ -1432,14 +1474,46 @@
       </section>
       <hr />
       <p>
-        选择接收端设备。授权范围包括所有工程，关闭此面板不影响连接。重启服务后需要重新授权。
+        每份授权覆盖所有工程，默认只读。关闭面板不影响连接，退出后台后密钥失效。
       </p>
-      <select id="peer"></select>
+      <p>
+        <label
+          >授权方式
+          <select id="authScope">
+            <option value="key">独立密钥 · 不限设备</option>
+            <option value="device">指定设备 + 密钥</option>
+          </select></label
+        >
+      </p>
+      <input
+        id="grantName"
+        maxlength="40"
+        placeholder="授权名称，如 Muse"
+        aria-label="授权名称"
+      />
+      <select id="peer" hidden aria-label="指定设备"></select>
       <select id="mode">
         <option value="read">只读</option>
         <option value="write">读写</option>
       </select>
       <button id="grant" class="primary">授权并生成密钥</button>
+      <p id="scopeHint">
+        能访问服务地址并持有密钥的客户端均可使用，请仅交给可信客户端。
+      </p>
+      <details>
+        <summary>可信代理设置（可选）</summary>
+        <p>
+          仅在代理改写 Host 或 Origin 时填写。只对本次授权的 Bearer API 和 MCP
+          请求生效。更换代理请撤销后重建。
+        </p>
+        <input
+          id="proxyOrigin"
+          type="url"
+          aria-label="可信代理来源"
+          placeholder="https://proxy.example.com"
+          style="width: 100%"
+        />
+      </details>
       <p id="remoteInfo" role="status"></p>
       <div hidden id="secretBox">
         <strong>请立即复制，密钥只显示一次</strong>
@@ -1450,11 +1524,16 @@
           autocomplete="off"
         />
         <p>
-          在已授权设备上打开服务地址。用户名为 grid，密码为上方密钥。AI 接口使用
+          打开上方实际服务地址。用户名为 grid，密码为上方密钥。AI 接口使用
           Bearer 密钥，MCP 地址在服务地址后加 /mcp。
         </p>
       </div>
     </fieldset>
+    <details>
+      <summary>访问诊断 · 最近 12 次认证</summary>
+      <button id="refreshEvents">刷新记录</button>
+      <div id="diagnostics"></div>
+    </details>
   </dialog>
   <dialog id="exchange">
     <section>
@@ -1988,10 +2067,12 @@
     }
     const desktop = document.documentElement.hasAttribute("data-desktop");
     const pending = new Map();
-    let ticket = 0, disconnected = false;
-    function disconnectCore(){
-      disconnected=true;
-      for(const cb of pending.values())cb.reject(Error("后台已断开，请先复制未保存的内容"));
+    let ticket = 0,
+      disconnected = false;
+    function disconnectCore() {
+      disconnected = true;
+      for (const cb of pending.values())
+        cb.reject(Error("后台已断开，请先复制未保存的内容"));
       pending.clear();
     }
     if (desktop)
@@ -2000,8 +2081,8 @@
           cb = pending.get(m.id);
         if (!cb) return;
         pending.delete(m.id);
-        if(!document.documentElement.dataset.connected){
-          document.documentElement.dataset.connected="yes";
+        if (!document.documentElement.dataset.connected) {
+          document.documentElement.dataset.connected = "yes";
           window.chrome.webview.postMessage("grid:connected");
         }
         if (m.error) cb.reject(Error(m.error));
@@ -2010,9 +2091,9 @@
     async function api(action, args = {}) {
       if (desktop)
         return new Promise((resolve, reject) => {
-          if(disconnected)return reject(Error("后台已停止，请从托盘重启"));
+          if (disconnected) return reject(Error("后台已停止，请从托盘重启"));
           const id = ++ticket;
-          const body=json(args);
+          const body = json(args);
           pending.set(id, { resolve, reject });
           window.chrome.webview.postMessage(
             JSON.stringify({ id, action, body }),
@@ -3542,7 +3623,8 @@
           g.oy + u * xy + v * yy - h,
         ];
         g.r = { x: g.left, y: g.back, w: g.w, h: g.h };
-        g.badge = [-38, Y + g.height * 0.4];
+        // Keep the title outside all 13 left-hand wiring lanes.
+        g.badge = [-188, Y + g.height * 0.4];
         top += g.height + gap + thickness + depths.panel + 24;
       }
       mapEdges = [];
@@ -3921,11 +4003,11 @@
             e.plane || a.r.x - a.plane.left + a.r.w / 2 < a.plane.w / 2;
           const slot = (lanes[+left]++ % 13) * 10;
           extent = Math.max(extent, slot);
-          const lane = left ? -228 - slot : widest + 38 + slot;
+          const lane = left ? -36 - slot : widest + 38 + slot;
           const out = exit(a, left, lane);
           if (e.plane) {
             const [u, v] = e.dest.badge;
-            route = [...out, [lane, v], [u - 164, v]];
+            route = [...out, [lane, v], [u + 2, v]];
           } else route = [...out, ...exit(b, left, lane).reverse()];
         }
         const path = "M" + route.join(" L"),
@@ -3997,9 +4079,9 @@
       );
       visible = Object.keys(frames);
       atlasBox = {
-        x: -250 - extent,
+        x: -375,
         y: -15,
-        w: widest + 338 + 2 * extent,
+        w: widest + 463 + extent,
         h: top - gap + 38,
       };
       $("mask").textContent = "可见层 " + planes.length + "/" + rows.length;
@@ -7240,6 +7322,28 @@
       $("save").disabled = true;
       $("save").textContent = "远程只读 · 可导出";
     }
+    $("autoTail").onchange = () => {
+      $("tailPort").disabled = $("autoTail").checked;
+    };
+    $("authScope").onchange = () => {
+      const named = $("authScope").value === "key";
+      $("peer").hidden = named;
+      $("grantName").hidden = !named;
+      $("scopeHint").textContent = named
+        ? "能访问服务地址并持有密钥的客户端均可使用，请仅交给可信客户端。"
+        : "实际连接来源必须与选定设备的 Tailscale 地址一致。";
+    };
+    function showEvents(state) {
+      $("diagnostics").textContent =
+        state.events?.join("\n") || "尚未收到远程请求";
+    }
+    $("refreshEvents").onclick = async () => {
+      try {
+        showEvents(await api("remote", { action: "status" }));
+      } catch (e) {
+        $("diagnostics").textContent = e.message;
+      }
+    };
     let peers = [];
     async function remoteAction(action, ip = "", write = false) {
       const output = $("remoteInfo");
@@ -7249,17 +7353,30 @@
       const form = $("remotePanel");
       form.disabled = true;
       try {
-        const state = await api("remote", { action, ip, write });
+        const state = await api("remote", {
+          action,
+          ip,
+          write,
+          scope: $("authScope").value,
+          name: $("grantName").value.trim(),
+          proxy: $("proxyOrigin").value.trim().replace(/\/$/, ""),
+          port: $("autoTail").checked ? "auto" : $("tailPort").value,
+        });
+        showEvents(state);
         if (state.network) {
+          $("tailIP").textContent = state.network.self;
           peers = state.network.devices;
           $("peer").replaceChildren(new Option("请选择自己的设备", ""));
           for (const d of peers)
             $("peer").add(new Option(d.name + " · " + d.ip, d.ip));
-          if (!peers.length)
+          if (!peers.length && $("authScope").value === "device")
             output.textContent =
               "未发现其他设备。请检查 Tailscale 设备列表和访问策略。";
         }
         $("remoteURL").textContent = state.url || "已关闭";
+        $("autoTail").disabled = !!state.url;
+        $("tailPort").disabled = !!state.url || $("autoTail").checked;
+        if (state.url) $("tailPort").value = new URL(state.url).port;
         $("remoteButton").textContent = state.url
           ? "远程 · 已开启"
           : "远程访问";
@@ -7268,18 +7385,31 @@
         for (const [addr, g] of Object.entries(state.grants)) {
           const row = document.createElement("section"),
             b = document.createElement("button");
+          const title = addr.startsWith("key:")
+            ? addr.slice(4) + " · 不限设备"
+            : (peers.find((a) => a.ip === addr)?.name || "") + " " + addr;
           row.textContent =
-            (peers.find((a) => a.ip === addr)?.name || "") +
-            " " +
-            addr +
+            title +
             " · " +
-            (g.write ? "读写" : "只读");
+            (g.write ? "读写" : "只读") +
+            (g.proxy ? " · " + g.proxy : "");
+          const rotate = document.createElement("button");
+          rotate.textContent = "换密钥";
+          rotate.onclick = () => {
+            if (confirm("为 " + title + " 换密钥？旧密钥立即失效。"))
+              remoteAction("rotate", addr);
+          };
           b.textContent = "撤销";
-          b.onclick = () => remoteAction("revoke", addr);
-          row.append(b);
+          b.onclick = () => {
+            if (confirm("撤销 " + title + " 的访问权限？"))
+              remoteAction("revoke", addr);
+          };
+          row.append(rotate, b);
           $("grants").append(row);
         }
-        if (state.token) {
+        if (state.token && remoteBox.open) {
+          $("grantName").value = "";
+          $("proxyOrigin").value = "";
           $("secret").value = state.token;
           $("secretBox").hidden = false;
           $("mode").value = "read";
@@ -7296,20 +7426,32 @@
       if (remoteBox.open) await remoteAction("scan");
     };
     $("grant").onclick = () => {
-      const ip = $("peer").value,
+      const named = $("authScope").value === "key",
+        ip = named ? "" : $("peer").value,
+        target = named ? $("grantName").value.trim() : ip,
         write = $("mode").value === "write";
-      if (!ip) return ($("remoteInfo").textContent = "请先选择设备");
+      if (!target)
+        return ($("remoteInfo").textContent = named
+          ? "请填写授权名称"
+          : "请先选择设备");
+      const proxy = $("proxyOrigin").value.trim();
       if (
         confirm(
           "授权 " +
-            ip +
+            target +
             (write ? " 读写" : " 读取") +
-            "所有工程？该设备的旧密钥将失效。",
+            "所有工程？" +
+            (named
+              ? "持有密钥即可访问，不限制设备。"
+              : "该设备的旧密钥将失效。") +
+            (proxy ? " 可信代理 " + proxy : ""),
         )
       )
         remoteAction("grant", ip, write);
     };
     remoteBox.onclose = () => {
+      $("proxyOrigin").value = "";
+      $("mode").value = "read";
       $("secret").value = "";
       $("secretBox").hidden = true;
     };
@@ -7349,15 +7491,15 @@
     }
     if (desktop) {
       $("aiSettings").hidden = false;
-      for (const id of ["aiStart", "aiStop"])
+      for (const id of ["aiStart", "aiAuto", "aiStop"])
         $(id).onclick = async () => {
           try {
-            const applied=await api("ai", {
+            const applied = await api("ai", {
               action: "apply",
-              enabled: id === "aiStart",
-              port: $("aiPort").value,
+              enabled: id !== "aiStop",
+              port: id === "aiAuto" ? "auto" : $("aiPort").value,
             });
-            $("aiPort").value=applied.port;
+            $("aiPort").value = applied.port;
             await refreshAI();
           } catch (e) {
             alert(e.message);
@@ -7499,7 +7641,7 @@
       mergeFiles([draft], true);
     };
     showHome();
-    if(desktop)document.documentElement.dataset.boot="ok";
+    if (desktop) document.documentElement.dataset.boot = "ok";
     if (document.documentElement.hasAttribute("data-preview")) {
       $("crossDemo").click();
       main.classList.add("leftOff");

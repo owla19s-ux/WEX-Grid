@@ -80,10 +80,10 @@ class GridWindow : Form {
         closing=true;restart=again;Close();
     }
     GridWindow(){
-        Text="WEX-Grid 0.6.1";Width=1420;Height=890;StartPosition=FormStartPosition.CenterScreen;
+        Text="WEX-Grid 0.6.2";Width=1420;Height=890;StartPosition=FormStartPosition.CenterScreen;
         Controls.Add(web);
         Controls.Add(banner);
-        Status("0.6.1 正在启动 WebView2");
+        Status("0.6.2 正在启动 WebView2");
         deadline.Tick+=(s,e)=>{
             deadline.Stop();
             banner.Text="等待超时："+stage+"。可从托盘重启。日志："+log;

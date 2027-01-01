@@ -1,4 +1,4 @@
-# WEX-Grid 0.6.1 · Windows x64 安装版
+# WEX-Grid 0.6.2 · Windows x64 安装版
  
 桌面版启动诊断见 `%LOCALAPPDATA%\WEX-Grid\startup.log`。首页使用应用内拦截的 wex-grid.invalid 地址，无需联网。窗口在页面初始化并收到后台往返确认后才显示就绪。若卡住，请记录顶部提示和最近一次启动日志。关闭窗口会保留在托盘，升级前需在托盘中退出。
 
@@ -12,7 +12,7 @@
 
 [场景切换、字段目录和按需输出](docs/scenarios.md) · [150 条候选字段](docs/field-system-v0.1.md)
 
-[可选的 Tailscale 远程访问与设备授权](docs/tailscale.md)
+[可选的 Tailscale 远程访问、独立密钥与指定设备授权](docs/tailscale.md)
 
  
 [0.2 文件交换与按编码接口](docs/exchange.md) · 无需启动服务也可双击 index.html 离线使用。

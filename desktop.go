@@ -45,6 +45,10 @@ func (a *localAI) start() {
 		a.issue = "端口不可用，请勿连接此地址。可更改端口或关闭旧版后重试。 " + e.Error()
 		return
 	}
+	a.serve(l)
+}
+func (a *localAI) serve(l net.Listener) {
+	port := strconv.Itoa(a.Port)
 	a.server = &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if (r.Host != "127.0.0.1:"+port && r.Host != "localhost:"+port) || r.Header.Get("Origin") != "" || r.URL.Path == "/" {
 			http.Error(w, "AI API only", 403)
@@ -81,17 +85,40 @@ func (a *localAI) reply(req nativeRequest) (res M) {
 	case "ai":
 		if q["action"] == "apply" {
 			port, e := strconv.Atoi(fmt.Sprint(q["port"]))
-			if q["enabled"] == false {
+			enabled := q["enabled"] == true
+			auto := enabled && q["port"] == "auto"
+			if !enabled {
 				port, e = a.Port, nil
 				if port < 1024 || port > 65535 || port == 8766 {
 					port = 8765
 				}
 			}
-			check(e == nil && port >= 1024 && port <= 65535 && port != 8766, "端口须为 1024–65535，8766 留给远程服务")
-			b, _ := json.Marshal(localAI{Port: port, Enabled: q["enabled"] == true})
-			check(os.WriteFile("wex-ai.json", b, 0600) == nil, "无法保存设置")
-			json.Unmarshal(b, a)
-			a.start()
+			if auto {
+				port, e = 0, nil
+			}
+			check(e == nil && (auto || port >= 1024 && port <= 65535 && port != 8766), "端口须为 1024–65535，8766 留给远程服务")
+			var next net.Listener
+			if enabled && (a.server == nil || port != a.Port) {
+				next, e = net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+				if e != nil {
+					panic("无法切换端口，已保留原设置。" + e.Error())
+				}
+				port = next.Addr().(*net.TCPAddr).Port
+			}
+			b, _ := json.Marshal(localAI{Port: port, Enabled: enabled})
+			if os.WriteFile("wex-ai.json", b, 0600) != nil {
+				if next != nil {
+					next.Close()
+				}
+				panic("无法保存设置")
+			}
+			if next != nil || !enabled {
+				a.stop()
+			}
+			a.Port, a.Enabled, a.issue = port, enabled, ""
+			if next != nil {
+				a.serve(next)
+			}
 		}
 		res["result"] = M{"port": a.Port, "active": a.server != nil, "issue": a.issue}
 	default:

@@ -1,0 +1,38 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+    t=b.new_page(viewport={'width':1100,'height':700})
+    t.set_default_timeout(4000)
+    t.on('dialog',lambda d:d.accept())
+    t.on('pageerror',lambda e:print(e))
+    t.route("http://127.0.0.1:8765/",lambda r:r.fulfill(body=Path("index.html").read_text(),content_type="text/html; charset=utf-8"))
+    t.route("http://127.0.0.1:8765/api/*",lambda r:r.fulfill(json=[]))
+    t.goto("http://127.0.0.1:8765/")
+    t.evaluate("""()=>{
+        window.historyRemote=[];
+        let grants={};
+        api=async(op,a)=>{
+          if(op!=='remote')return [];
+          historyRemote.push(a);
+          if(a.action==='grant')grants['key:'+a.name]={write:a.write};
+          if(a.action==='revoke')delete grants[a.ip];
+          return {network:a.action==='scan'?{self:'100.64.1.1',devices:[]}:null,grants,url:Object.keys(grants).length?'http://100.64.1.1:21001':'',token:['grant','rotate'].includes(a.action)?a.action:null}
+        };
+    }""")
+    t.click('#homeRemote')
+    t.fill('#grantName','Muse')
+    t.check('#autoTail')
+    t.click('#grant')
+    t.wait_for_selector('#secret')
+    assert t.input_value('#secret')=='grant'
+    assert t.evaluate("historyRemote.find(x=>x.action==='grant').port")=='auto'
+    assert t.locator('#remoteBox').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    t.click('#grants button:text("换密钥")')
+    assert t.input_value('#secret')=='rotate'
+    t.click('#grants button:text("撤销")')
+    assert t.locator('#grants section').count()==0
+    t.select_option('#authScope','device')
+    assert t.is_visible('#peer') and not t.is_visible('#grantName')
+    print("remote panel pass")
+    b.close()

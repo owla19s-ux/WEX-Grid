@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright
 with tempfile.TemporaryDirectory() as temp, socket.socket() as busy, sync_playwright() as pw:
     app = pathlib.Path(temp)/'app'
     app.mkdir()
+    busy.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
     busy.bind(('127.0.0.1',8765))
     busy.listen()
     subprocess.run(['go','build','-o',app/'core','.'],check=True)
@@ -30,9 +31,27 @@ with tempfile.TemporaryDirectory() as temp, socket.socket() as busy, sync_playwr
         t.wait_for_function("window.ack && document.documentElement.dataset.boot==='ok'",timeout=5000)
         assert t.locator('#home').is_visible()
         t.wait_for_function("document.querySelector('#health').textContent.includes('端口不可用')",timeout=5000)
+        t.click('#homeAI')
+        t.click('#aiAuto')
+        t.wait_for_function("document.querySelector('#aiPort').value!=='8765' && document.querySelector('#health').textContent.includes('可用')",timeout=5000)
+        assert t.evaluate("""async()=>{
+          const first=await api('ai');
+          try{await api('ai',{action:'apply',enabled:true,port:8765});return false}
+          catch{const last=await api('ai');return last.active&&last.port===first.port}
+        }""")
+        t.evaluate("document.querySelector('#aiInfo').close()")
         t.click('#wexDemo',timeout=3000)
         assert t.evaluate('p.cells.length')==60
-        t.evaluate('rotateView(-55,22)')
+        for mode in ['atlas','stack','iso']:
+            t.evaluate("mode=>setMode(mode)",mode)
+            if mode!='atlas':
+                t.evaluate('rotateView(-55,22)')
+            assert t.evaluate("""()=>{
+              const titles=[...document.querySelectorAll(".planeTitle rect")];
+              const lines=[...document.querySelectorAll("path.routeHit")];
+              const right=Math.max(...titles.map(r=>r.getBBox().x+r.getBBox().width));
+              return titles.length===5 && lines.length>0 && lines.every(l=>l.getBBox().x>right);
+            }"""),mode
         assert t.evaluate("document.querySelectorAll('.atlasSVG .volume').length")>=60
         key=t.evaluate("async()=> (await api('save_project',{data:p})).project")
         assert t.evaluate("async id=>(await api('get_project',{project:id})).blocks.length",key)==15

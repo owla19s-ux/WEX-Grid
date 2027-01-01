@@ -7,16 +7,20 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -31,11 +35,13 @@ type network struct {
 type grant struct {
 	Write bool `json:"write"`
 	token string
+	Proxy string `json:"proxy,omitempty"`
 }
 type remoteAccess struct {
 	mu     sync.RWMutex
 	server *http.Server
 	grants map[string]grant
+	events []string
 }
 
 var remote remoteAccess
@@ -109,20 +115,58 @@ func (m *remoteAccess) manage(a M, lookup func() (network, error)) M {
 	case "scan":
 		result["network"] = n
 	case "grant":
+		proxy := str(a["proxy"])
+		if proxy != "" {
+			u, e := url.Parse(proxy)
+			check(e == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && proxy == "https://"+u.Host && !strings.ContainsAny(u.Host, "*% "), "代理请填写完整 HTTPS 来源，例如 https://proxy.example.com，不含路径")
+		}
 		allowed := false
+		if a["scope"] == "key" {
+			name := str(a["name"])
+			check(name != "" && len([]rune(name)) <= 40 && !strings.ContainsAny(name, "\r\n\t"), "请填写 1–40 字的授权名称")
+			check(ip == "", "独立密钥不能同时指定设备")
+			ip = "key:" + name
+			_, exists := m.grants[ip]
+			check(!exists, "名称已存在，请直接使用已有授权的换密钥按钮")
+			allowed = true
+		}
 		for _, d := range n.Devices {
 			if ip == d.IP {
 				allowed = true
 			}
 		}
 		check(allowed, "设备不在当前 Tailscale 列表中")
-		addr := net.JoinHostPort(n.Self, "8766")
+		port := "8766"
+		if m.server != nil {
+			_, port, _ = net.SplitHostPort(m.server.Addr)
+		} else if v, ok := a["port"]; ok {
+			if v == "auto" {
+				port = "0"
+			} else {
+				num, e := strconv.Atoi(fmt.Sprint(v))
+				check(e == nil && num >= 1024 && num <= 65535, "远程端口须为 1024–65535，或勾选自动选择空闲端口")
+				port = strconv.Itoa(num)
+			}
+		}
+		addr := net.JoinHostPort(n.Self, port)
 		var raw [24]byte
 		_, err = rand.Read(raw[:])
 		check(err == nil, "密钥生成失败")
 		if m.server == nil {
 			ln, e := net.Listen("tcp4", addr)
-			check(e == nil, "无法监听 Tailscale 地址，请检查连接和 8766 端口")
+			if e != nil {
+				hint := "请检查本机 Tailscale 网络接口"
+				switch {
+				case errors.Is(e, syscall.EADDRINUSE), errors.Is(e, syscall.Errno(10048)):
+					hint = "端口已占用，请勾选自动选择空闲端口后重新授权"
+				case errors.Is(e, syscall.EADDRNOTAVAIL), errors.Is(e, syscall.Errno(10049)):
+					hint = "本机网卡尚未绑定该地址，请重连本机 Tailscale 并刷新设备"
+				case errors.Is(e, syscall.EACCES), errors.Is(e, syscall.Errno(10013)):
+					hint = "系统拒绝监听，请尝试自动选择空闲端口并检查系统端口限制"
+				}
+				panic(fmt.Sprintf("%s（%v）", hint, e))
+			}
+			addr = ln.Addr().String()
 			srv := &http.Server{Addr: addr, Handler: m, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 45 * time.Second, IdleTimeout: 60 * time.Second}
 			m.server = srv
 			m.grants = map[string]grant{}
@@ -137,7 +181,16 @@ func (m *remoteAccess) manage(a M, lookup func() (network, error)) M {
 			}()
 		}
 		check(m.server.Addr == addr, "本机地址已变化，请先关闭远程访问再授权")
-		g := grant{a["write"] == true, base64.RawURLEncoding.EncodeToString(raw[:])}
+		g := grant{a["write"] == true, base64.RawURLEncoding.EncodeToString(raw[:]), proxy}
+		m.grants[ip] = g
+		result["token"] = g.token
+	case "rotate":
+		g, ok := m.grants[ip]
+		check(ok, "授权不存在")
+		var raw [24]byte
+		_, err = rand.Read(raw[:])
+		check(err == nil, "密钥生成失败")
+		g.token = base64.RawURLEncoding.EncodeToString(raw[:])
 		m.grants[ip] = g
 		result["token"] = g.token
 	case "revoke":
@@ -161,32 +214,85 @@ func (m *remoteAccess) manage(a M, lookup func() (network, error)) M {
 		grants[k] = v
 	}
 	result["grants"] = grants
+	result["events"] = append([]string{}, m.events...)
 	return result
+}
+
+// Record only the transport peer and a controlled reason, never request headers.
+func (m *remoteAccess) note(ip, reason string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.events = append([]string{time.Now().Format("15:04:05") + "  " + ip + "  " + reason}, m.events...)
+	if len(m.events) > 12 {
+		m.events = m.events[:12]
+	}
 }
 func (m *remoteAccess) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
-	m.mu.RLock()
-	g, ok := m.grants[ip]
-	hostOK := m.server != nil && r.Host == m.server.Addr
-	m.mu.RUnlock()
-	origin := r.Header.Get("Origin")
-	if err != nil || !ok || !hostOK || (origin != "" && origin != "http://"+r.Host) {
-		http.Error(w, "Forbidden", 403)
+	deny := func(reason string) { m.note(ip, reason); http.Error(w, "Forbidden", 403) }
+	if err != nil {
+		deny("来源地址无效")
 		return
 	}
 	token := ""
+	bearer := false
 	if user, password, basic := r.BasicAuth(); basic && user == "grid" {
 		token = password
 	} else if auth := r.Header.Get("Authorization"); strings.HasPrefix(auth, "Bearer ") {
 		token = strings.TrimPrefix(auth, "Bearer ")
+		bearer = true
 	}
-	if token == "" || subtle.ConstantTimeCompare([]byte(token), []byte(g.token)) != 1 {
+	m.mu.RLock()
+	live := m.server != nil
+	hostOK := live && r.Host == m.server.Addr
+	var selected grant
+	eligible, matched := false, false
+	identity := ""
+	for id, g := range m.grants {
+		if !strings.HasPrefix(id, "key:") && id != ip {
+			continue
+		}
+		eligible = true
+		if token != "" && subtle.ConstantTimeCompare([]byte(token), []byte(g.token)) == 1 {
+			matched = true
+			selected = g
+			identity = id
+		}
+	}
+	m.mu.RUnlock()
+	if !live || !eligible {
+		deny("无适用授权或设备地址不符")
+		return
+	}
+	// Only an authenticated API client may use an explicitly configured proxy.
+	proxy := matched && bearer && r.Method == "POST" && (r.URL.Path == "/mcp" || strings.HasPrefix(r.URL.Path, "/api/")) && selected.Proxy != ""
+	if !hostOK && !(proxy && selected.Proxy == "https://"+r.Host) {
+		deny("Host 不匹配，请保留服务地址或检查代理配置")
+		return
+	}
+	origins := r.Header.Values("Origin")
+	origin := r.Header.Get("Origin")
+	if len(origins) > 1 || origin != "" && !(hostOK && origin == "http://"+r.Host) && !(proxy && origin == selected.Proxy) {
+		deny("Origin 校验失败")
+		return
+	}
+	if !matched {
+		reason := "密钥无效或已撤销"
+		if token == "" {
+			reason = "未收到有效认证头"
+		}
+		m.note(ip, reason)
 		w.Header().Set("WWW-Authenticate", `Basic realm="WEX-Grid"`)
 		http.Error(w, "Unauthorized", 401)
 		return
 	}
-	dispatch(w, r, true, !g.Write)
+	mode := "只读"
+	if selected.Write {
+		mode = "读写"
+	}
+	m.note(ip, "认证通过 · "+identity+" · "+mode)
+	dispatch(w, r, true, !selected.Write)
 }
 func readable(op string) bool {
 	switch op {

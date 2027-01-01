@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -23,7 +25,7 @@ func TestTailscaleDiscovery(t *testing.T) {
 func TestRemotePermissions(t *testing.T) {
 	host := "100.64.1.1:8766"
 	peer := "100.64.1.2"
-	m := &remoteAccess{server: &http.Server{Addr: host}, grants: map[string]grant{peer: {false, "secret"}, "100.64.1.3": {true, "other"}}}
+	m := &remoteAccess{server: &http.Server{Addr: host}, grants: map[string]grant{peer: {false, "secret", ""}, "100.64.1.3": {true, "other", ""}}}
 	request := func(path, body string) *http.Request {
 		r := httptest.NewRequest("POST", "http://"+host+path, strings.NewReader(body))
 		r.RemoteAddr = peer + ":3000"
@@ -117,5 +119,111 @@ func TestListenerLifecycle(t *testing.T) {
 	if res, err := client.Get(str(one["url"])); err == nil {
 		res.Body.Close()
 		t.Fatal("listener still open")
+	}
+}
+
+func TestRemotePortConflictAndRetry(t *testing.T) {
+	busy, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer busy.Close()
+	_, port, _ := net.SplitHostPort(busy.Addr().String())
+	m := new(remoteAccess)
+	defer m.control(M{"action": "stop"})
+	lookup := func() (network, error) { return network{"127.0.0.1", []device{{"test", "127.0.0.1"}}}, nil }
+	issue := func(p string) M { return m.manage(M{"action": "grant", "ip": "127.0.0.1", "port": p}, lookup) }
+	func() {
+		defer func() {
+			if !strings.Contains(fmt.Sprint(recover()), "端口已占用") {
+				t.Error("missing bind diagnostic")
+			}
+		}()
+		issue(port)
+	}()
+	if m.server != nil || len(m.grants) != 0 {
+		t.Fatal("failed bind created grant")
+	}
+	state := issue("auto")
+	addr := str(state["url"])
+	if !strings.HasPrefix(addr, "http://127.0.0.1:") || addr == "http://"+busy.Addr().String() || issue("auto")["url"] != addr {
+		t.Fatal("incorrect listener address")
+	}
+	req, _ := http.NewRequest("GET", addr, nil)
+	client := http.Client{Timeout: 2 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 401 {
+		t.Fatal("missing authentication")
+	}
+}
+
+func TestIndependentGrants(t *testing.T) {
+	m := new(remoteAccess)
+	defer m.control(M{"action": "stop"})
+	peer := "100.104.48.94"
+	lookup := func() (network, error) { return network{"127.0.0.1", []device{{"Muse", peer}}}, nil }
+	grantKey := func(name string, write bool, proxy string) string {
+		return str(m.manage(M{"action": "grant", "scope": "key", "name": name, "write": write, "port": "auto", "proxy": proxy}, lookup)["token"])
+	}
+	proxy := "https://relay.example"
+	reader := grantKey("Muse", false, proxy)
+	writer := grantKey("Desktop", true, "")
+	deviceKey := str(m.manage(M{"action": "grant", "ip": peer, "write": true}, lookup)["token"])
+	target := str(m.control(M{"action": "status"})["url"])
+	call := func(key, path, host, origin, src string, want int) string {
+		t.Helper()
+		body := "{}"
+		if path == "/mcp" {
+			body = `{"id":1,"method":"tools/list"}`
+		}
+		r := httptest.NewRequest("POST", target+path, strings.NewReader(body))
+		r.RemoteAddr = src + ":9876"
+		r.Header.Set("Authorization", "Bearer "+key)
+		r.Header.Set("X-Forwarded-For", peer)
+		r.Header.Set("Content-Type", "application/json")
+		if host != "" {
+			r.Host = host
+		}
+		if origin != "" {
+			r.Header.Set("Origin", origin)
+		}
+		w := httptest.NewRecorder()
+		m.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("got %d want %d", w.Code, want)
+		}
+		return w.Body.String()
+	}
+	relay := "100.88.4.1"
+	call(deviceKey, "/mcp", "", "", relay, 401)
+	call(deviceKey, "/mcp", "", "", peer, 200)
+	call(reader, "/api/save_project", "", "", peer, 403)
+	call(reader, "/api/list_fields", "relay.example", proxy, relay, 200)
+	tools := call(reader, "/mcp", "relay.example", proxy, relay, 200)
+	if strings.Contains(tools, "save_project") {
+		t.Fatal("reader offered writes")
+	}
+	call(reader, "/mcp", "untrusted.example", proxy, relay, 403)
+	call(reader, "/mcp", "", "https://other.example", relay, 403)
+	call(writer, "/mcp", "relay.example", proxy, relay, 403)
+	if !strings.Contains(call(writer, "/mcp", "", "", relay, 200), "save_project") {
+		t.Fatal("missing writer tools")
+	}
+	call(writer, "/api/remote", "", "", relay, 403)
+	rotated := str(m.control(M{"action": "rotate", "ip": "key:Muse"})["token"])
+	call(reader, "/mcp", "", "", relay, 401)
+	call(rotated, "/mcp", "relay.example", proxy, relay, 200)
+	m.control(M{"action": "revoke", "ip": "key:Muse"})
+	call(rotated, "/mcp", "", "", relay, 401)
+	call(writer, "/mcp", "", "", relay, 200)
+	status, _ := json.Marshal(m.control(M{"action": "status"}))
+	for _, s := range []string{reader, writer, rotated, deviceKey} {
+		if strings.Contains(string(status), s) {
+			t.Fatal("secret leaked in status")
+		}
 	}
 }
