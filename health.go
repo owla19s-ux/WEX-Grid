@@ -15,6 +15,7 @@ func projectHealth(id string) M {
 }
 func inspectProject(p M) M {
 	problems := []M{}
+	notices := []M{}
 	issue := func(code, kind, detail string) {
 		problems = append(problems, M{"code": code, "kind": kind, "detail": detail})
 	}
@@ -133,11 +134,11 @@ func inspectProject(p M) M {
 	for _, raw := range cells {
 		id := str(obj(raw)["id"])
 		if !connected[id] {
-			issue(id, "孤立格子", "没有有效依赖、引用或编码跳转")
+			notices = append(notices, M{"code": id, "kind": "孤立格子", "detail": "没有有效依赖、引用或编码跳转，独立任务可忽略"})
 		}
 		if index[id] == 0 {
 			visit(id)
 		}
 	}
-	return M{"at": time.Now().Format(time.RFC3339), "blocks": len(boards), "cells": len(cells), "issues": problems}
+	return M{"at": time.Now().Format(time.RFC3339), "blocks": len(boards), "cells": len(cells), "issues": problems, "notices": notices}
 }

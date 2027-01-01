@@ -32,7 +32,10 @@ func keepCount() int {
 	return n
 }
 func versions(id string) []string {
-	files, err := os.ReadDir(archive(id))
+	return versionNames(archive(id))
+}
+func versionNames(dir string) []string {
+	files, err := os.ReadDir(dir)
 	check(err == nil || os.IsNotExist(err), "无法读取备份目录")
 	var names []string
 	for _, f := range files {

@@ -51,6 +51,23 @@ with tempfile.TemporaryDirectory() as temp, socket.socket() as busy, sync_playwr
         assert t.evaluate("code=>find(code)?.requirements",code)=='一句话'
         t.click('#layerInbox')
         assert t.locator('#ideaList article').count()==0
+        t.evaluate("inboxBox.close()")
+        t.click('#tabHome')
+        t.click('#homeInbox')
+        t.click('#ideaArchives')
+        t.wait_for_selector('#ideaVersion')
+        t.select_option('#ideaVersion',index=1)
+        t.wait_for_function("document.querySelector('#archivePreview').textContent.includes('一句话')")
+        t.click('#ideaRestore')
+        t.wait_for_selector('#ideaList article')
+        t.click('#ideaExport')
+        t.wait_for_function("!document.querySelector('#ideaArchiveBox').open")
+        for i in range(60):
+            files=list((pathlib.Path(temp)/'WEX-Grid-Data'/'Exports').rglob('L00-all.json'))
+            if files: break
+            t.wait_for_timeout(50)
+        rows=json.loads(files[0].read_text())
+        assert len(rows)==1 and rows[0]['text']=='一句话' and 'revision' not in rows[0]
         print('inbox pass')
         browser.close()
     finally:

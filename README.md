@@ -18,7 +18,7 @@
 
 桌面版启动诊断见 `%LOCALAPPDATA%\WEX-Grid\startup.log`。首页使用应用内拦截的 wex-grid.invalid 地址，无需联网。窗口在页面初始化并收到后台往返确认后才显示就绪。若卡住，请记录顶部提示和最近一次启动日志。关闭窗口会保留在托盘，升级前需在托盘中退出。
 
-安装需要 .NET Framework 4.8 和 [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。安装程序未签名，安装到当前用户的 %LOCALAPPDATA%\Programs\WEX-Grid。升级或卸载前先从托盘退出。卸载保留目录设置和用户工程。源码构建见 desktop/build.ps1。
+安装需要 .NET Framework 4.8 和 [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。安装程序未签名，默认安装到当前用户的 %LOCALAPPDATA%\Programs\WEX-Grid。升级或卸载前先从托盘退出。卸载保留目录设置和用户工程。源码构建见 desktop/build.ps1。
 
 - 从桌面或开始菜单打开。关窗后留在托盘，双击恢复，右键可管理服务或完全退出。工程默认保存在 %USERPROFILE%\WEX-Grid-Data\Projects，输出在同级 Exports。旧版自定义路径需在目录设置中重新指定。避免两个版本同时写同一工程。
 - 工作台通过子进程标准输入输出通信。本机 AI 默认使用 127.0.0.1:8765，接受无 Origin 的本机客户端请求。首页的 AI 设置可关闭或换端口，修改后同步更新客户端。端口冲突不会终止旧进程，也不会阻止桌面编辑。Tailscale 单独控制。
@@ -31,18 +31,15 @@
 [可选的 Tailscale 远程访问、独立密钥与指定设备授权](docs/tailscale.md)
 
  
-[0.2 文件交换与按编码接口](docs/exchange.md) · 无需启动服务也可双击 index.html 离线使用。
+[文件交换与按编码接口](docs/exchange.md) · 无需启动服务也可双击 index.html 离线使用。
 
 用网页整理文件需求和依赖，用 AI 维护同一份 JSON 设计。工作台不接触实际源代码。
 
 [目录设置、升级和五项施工准备检查](docs/delivery.md)
 
-## 旧版便携包启动与保存（不适用于 0.6 安装版）
+## 工程 JSON
 
-1. 将压缩包完整解压到本机可写目录，双击 Start.cmd。首次启动默认在用户主目录的 WEX-Grid-Data 下分别建立 Projects 和 Exports。程序未签名。
-2. 浏览器打开 http://127.0.0.1:8765 。从顶部直接新建层级、板块或格子，也可批量创建，板块和格子允许稍后命名。在右侧填写路径、需求和实现说明，选择依赖文件。箭头从当前文件指向依赖项。
-3. 拖动格子调整位置，滚轮缩放。点击“保存工程”后再关闭网页。未保存的内容仅在当前页面中。网页关闭后服务继续运行，重新打开上面的网址即可。双击 Stop.cmd 可查看正在运行的实例并确认停止，即使它来自其他安装目录。
-4. 只启动后台可运行 WEX-Grid.exe --background。服务固定使用 8765 端口，同一时间只运行一份。升级前停止服务并备份当前工程目录。
+工程默认位于 `%USERPROFILE%\WEX-Grid-Data\Projects`。有文件权限的工具可直接读取已保存的 JSON。接口支持按板块、编码和场景提取，省去传输整份工程。推荐通过接口修改，以保留版本检查、板块锁、备份和同步通知。
 
 每个工程是一个 UTF-8 JSON 文件。需要手动拷入时先停止服务，文件名使用 1 至 48 个小写英文字母、数字、下划线或短横线，加 .json。工程显示名称支持中文。已有布局单独保存在 layout 中。请勿同时用外部编辑器和服务写同一文件。
 
@@ -54,25 +51,46 @@
 
 HTTP 客户端向 http://127.0.0.1:8765/api/工具名 发送 POST，Content-Type 为 application/json。参数与 MCP 工具相同。
 
-| 工具 | 请求体 |
-| --- | --- |
-| list_projects | {} |
-| get_design | {"project":"demo","code":"AB002"} 读取设计、上级说明、约束和关联 |
-| get_project | {"project":"demo"}，可加 "code":"AB002" 查询单项 |
-| save_project | {"data":{"name":"新工程","blocks":[],"cells":[]}} 新建 |
+### MCP 工具表
 
-编辑现有工程先用 get_project 读取整份数据。修改后用 save_project 传回同一 project 和完整 data，保留 revision 以及其他字段。省略 layout 时保留同编码布局。改编码时用 HTTP get_project 加 "layout":true 读出布局，并同步更新布局键和所有依赖。版本冲突时先复制未保存的内容，重新读取后再合并。网页空闲时约每 2.5 秒检查一次更新。
+读写授权下的 `tools/list` 提供以下 22 个工具。只读密钥只能使用读取类工具。工程 ID 通过 `list_projects` 获取。参数均为 JSON，MCP 将结果序列化到 `content[0].text`，HTTP 直接返回 JSON。
 
-## 从仓库构建
+| 工具 | 权限 | 参数和用途 |
+|---|---|---|
+| `list_projects` | 读 | `{}` 列出可访问的工程 |
+| `get_project` | 读 | project，可选 code、layout。默认省略画布布局 |
+| `save_project` | 写 | data 为完整工程。新建省略 project，更新提供 project 和 data.revision |
+| `project_revision` | 读 | project，读取工程当前哈希 |
+| `list_fields` | 读 | 可选 owner、scenario，列出字段定义 |
+| `get_field_definition` | 读 | id，查询单个字段 |
+| `get_design` | 读 | project、code，获取设计、上级说明、约束和关联 |
+| `get_by_code` | 读 | project、code，获取单项及其 revision |
+| `get_block` | 读 | project、code，读取板块和下级内容 |
+| `update_by_code` | 写 | project、code、单项 revision、changes，仅替换传入字段 |
+| `add_by_code` | 写 | project、工程 revision、items，批量添加格子或板块 |
+| `move_by_code` | 写 | project、工程 revision、code、target，可附 position |
+| `delete_by_code` | 写 | project、工程 revision、code，删除无下级且未被引用的编码 |
+| `list_constraints` | 读 | project，可按 code 筛选。省略 code 返回约束表 revision |
+| `set_constraints` | 写 | project、约束表 revision、constraints，替换全表 |
+| `export_task` | 读 | project、code，返回单项任务与施工准备检查 |
+| `health_check` | 读 | project，检查已保存的工程。issues 为问题，notices 为独立格子提示 |
+| `list_inbox` | 读 | 可选 project，省略列出权限内的全部暂存，空字符串只查未归属 |
+| `add_inbox` | 写 | text，可附 project、name、kind、fields。单工程密钥须指定其工程 |
+| `update_inbox` | 写 | 原 project、id、条目 revision 和修改内容，可用 to_project 调整归属 |
+| `delete_inbox` | 写 | 原 project、id、条目 revision，删除单条暂存 |
+| `promote_inbox` | 写 | project、id、条目 revision、project_revision、code、layer，转为正式条目 |
 
-使用 Go 1.23，无外部依赖。在 Windows x64 仓库目录执行以下命令，随后运行 Start.cmd。
+读取单个设计可发送 `{"project":"demo","code":"AB002"}` 到 `/api/get_design`。修改字段先用 `get_by_code` 取版本，再调用 `update_by_code`。工程、单项、约束表和暂存条目的 revision 不能互换。遇到冲突先重新读取。整份修改要保留未知字段，不要将场景筛选结果整份写回。
 
-    go build -ldflags="-H windowsgui -s -w" -o WEX-Grid.exe .
+暂存区快照与正式工程分开。首页「暂存区管理」可导出当前列表，桌面版另有「备份与恢复」。后台仅在本机保存最近 200 条成功工具调用摘要，不记录密钥、请求正文或工具返回内容。详见[维护说明](docs/maintenance.md)。
+
+## 从仓库构建 Windows 桌面版
+
+`go.mod` 声明 Go 1.22。构建 Windows x64 安装程序还需要 Windows PowerShell、.NET Framework 4.8 编译器及 NSIS。脚本会下载指定版本的 WebView2 SDK。在仓库根目录运行以下命令。
+
+```powershell
+go test ./...
+.\desktop\build.ps1
+```
 
 [需求文档](docs/requirements.md) · [示例](examples/project.json)
-
-## Windows 实例管理 0.3.2
-
-- 启动时若已运行同路径、同版本的服务，直接打开工作台。若检测到其他 WEX-Grid，先核查进程、路径和 MCP 服务身份，显示 PID 与路径，请核对后决定是否切换。取消不会停止服务。早期版本可能自报 0.2.0，具体以显示的路径为准。
-- 切换前保存各浏览器页面上的工程，暂停 AI 写入。0.3.1 及更早的实例需要确认强制结束。0.3.2 使用 Windows 本地事件请求服务退出，等待工程写入解锁。远程设备需重新授权。
-- 出现权限错误时，用原账户和相同权限执行 Stop.cmd。不同安装目录的 wex-folders.json 不会自动复制。若原来选过自定义数据目录，请在新版首页复核路径。

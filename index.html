@@ -994,6 +994,8 @@
       overflow-wrap: anywhere;
     }
     #historyList {
+      max-height: 32vh;
+      overflow: auto;
       white-space: pre-wrap;
       font-size: 13px;
       line-height: 2;
@@ -1868,10 +1870,33 @@
     </section>
   </div>
 
+  <dialog id="ideaArchiveBox" style="width: min(660px, 92vw)">
+    <section>
+      <b>L00 · 全部暂存备份</b
+      ><button onclick="$('ideaArchiveBox').close()">关闭</button>
+    </section>
+    <p id="archivePath" style="overflow-wrap: anywhere"></p>
+    <select id="ideaVersion" aria-label="暂存备份版本"></select>
+    <pre
+      id="archivePreview"
+      style="
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 42vh;
+        overflow: auto;
+      "
+    ></pre>
+    <section>
+      <button id="archiveExport">导出此快照</button
+      ><button id="ideaRestore" class="primary">仅恢复缺失条目</button>
+    </section>
+  </dialog>
   <dialog id="inboxBox">
     <section>
       <b id="ideaHeading">暂存区管理</b
       ><select id="ideaFilter" aria-label="筛选工程"></select
+      ><button id="ideaExport">导出当前列表</button
+      ><button id="ideaArchives" hidden>备份与恢复</button
       ><button onclick="$('inboxBox').close()">关闭</button>
     </section>
     <form id="ideaForm">
@@ -2067,11 +2092,7 @@
       id="remoteSummary"
       style="white-space: pre-wrap; overflow-wrap: anywhere"
     ></p>
-    <p>
-      最近 10
-      次成功的外部工具调用，重启后清空。来源为设备地址和协议，无法据此判断某个
-      AI 是否持续在线。
-    </p>
+    <p>最近 200 次成功工具调用会保存在本机。最近调用时间仅供参考。</p>
     <pre id="historyList"></pre>
   </dialog>
   <dialog id="createBox">
@@ -9064,7 +9085,7 @@
                 "  " +
                 c.project,
             )
-            .join("\n") || "本次启动后暂无记录";
+            .join("\n") || "暂无访问记录";
       } catch {
         $("health").textContent = "后台服务不可用，请尝试重新启动工作台";
         $("historyList").textContent = "暂时无法读取";
@@ -9586,7 +9607,8 @@
     document.addEventListener("contextmenu", (e) => {
       if (e.target.closest("input,textarea,[contenteditable=true]")) return;
       e.preventDefault();
-      if (!homeOpen() && e.target.closest("#tree,#tabs")) workspaceMenu(e, e.target);
+      if (!homeOpen() && e.target.closest("#tree,#tabs"))
+        workspaceMenu(e, e.target);
     });
     let rightStart = null;
     canvas.addEventListener(
@@ -9799,6 +9821,102 @@
           ($("ideaFilter").value === "*" ? "" : $("ideaFilter").value));
       if (!guest) $("ideaText").focus();
     }
+    async function exportIdeas(entries, name) {
+      const data = entries.map(({ revision, ...rest }) => rest);
+      if (localFiles) return writeExport({ [name]: data }, "暂存区", "L00");
+      download(name, data);
+    }
+    $("ideaExport").onclick = async () => {
+      const scope = ideaScope || $("ideaFilter").value;
+      try {
+        const result = await api(
+          "list_inbox",
+          scope === "*" ? {} : { project: scope },
+        );
+        await exportIdeas(
+          result.entries,
+          "L00-" + (scope === "*" ? "all" : scope || "unassigned") + ".json",
+        );
+      } catch (e) {
+        ideaError(e);
+      }
+    };
+    const archiveBox = $("ideaArchiveBox"),
+      versionPicker = $("ideaVersion"),
+      restoreButton = $("ideaRestore");
+    let previewRows = [];
+    async function previewIdeas() {
+      const version = versionPicker.value;
+      previewRows = [];
+      restoreButton.disabled = $("archiveExport").disabled = true;
+      $("archivePreview").textContent = "";
+      if (!version) return;
+      try {
+        const result = await api("inbox_history", { version });
+        if (version !== versionPicker.value) return;
+        previewRows = result.entries;
+        $("archivePreview").textContent =
+          previewRows.length +
+          " 条\n" +
+          previewRows
+            .map((r) =>
+              [ideaName(r.project), r.name, r.text].filter(Boolean).join(" · "),
+            )
+            .join("\n");
+        restoreButton.disabled = !previewRows.length;
+        $("archiveExport").disabled = false;
+      } catch (e) {
+        $("archivePreview").textContent = e.message;
+      }
+    }
+    versionPicker.onchange = previewIdeas;
+    $("archiveExport").onclick = () =>
+      exportIdeas(previewRows, "L00-" + versionPicker.value);
+    $("ideaArchives").onclick = async () => {
+      try {
+        const result = await api("inbox_history");
+        versionPicker.replaceChildren(
+          ...result.versions.map(
+            (r, i) =>
+              new Option(
+                "#" +
+                  (result.versions.length - i) +
+                  " · " +
+                  new Date(r.at).toLocaleString(),
+                r.version,
+              ),
+          ),
+        );
+        $("archivePath").textContent =
+          result.root + (result.versions.length ? "" : " · 暂无备份");
+        archiveBox.showModal();
+        await previewIdeas();
+      } catch (e) {
+        ideaError(e);
+      }
+    };
+    restoreButton.onclick = async () => {
+      if (
+        !confirm(
+          "恢复此快照中当前缺失的全部暂存记录？包括已删除及已转正式的想法。现有条目不会被覆盖。",
+        )
+      )
+        return;
+      restoreButton.disabled = true;
+      try {
+        const r = await api("inbox_history", {
+          action: "restore",
+          version: versionPicker.value,
+        });
+        archiveBox.close();
+        await refreshIdeas(true);
+        ideaError("已恢复 " + r.count + " 条，现有条目保持不变。");
+      } catch (e) {
+        alert(e.message);
+      } finally {
+        restoreButton.disabled = false;
+      }
+    };
     async function openInbox(id) {
       if (id && !key) return alert("请先保存工程，或从首页记录未归属想法。");
       ideaScope = id ? key : "";
@@ -9807,9 +9925,21 @@
         $("ideaHeading").textContent = id
           ? "L00 · " + ideaName(key)
           : "暂存区管理";
+        $("ideaArchives").hidden = !desktop || !!id;
         $("ideaFilter").hidden = !!id;
         $("ideaFilter").replaceChildren(new Option("全部", "*"));
-        await refreshIdeas(true);
+        try {
+          await refreshIdeas(true);
+        } catch (err) {
+          if (!desktop || id) throw err;
+          ideas = [];
+          ideaVersion = "";
+          inboxBox.showModal();
+          renderIdeas();
+          editIdea();
+          ideaError(err);
+          return;
+        }
         inboxBox.showModal();
         renderIdeas();
         editIdea();
@@ -10059,7 +10189,13 @@
               acceptance: "验收标准",
               id: "编码",
             };
-            for (const item of report.issues) {
+            const notices = report.notices || [],
+              fold = document.createElement("details");
+            const summary = document.createElement("summary");
+            summary.textContent =
+              "独立或未连接的格子 · " + notices.length + "（可忽略）";
+            fold.append(summary);
+            for (const item of [...report.issues, ...notices]) {
               const row = document.createElement("div");
               const note =
                 item.kind === "施工准备"
@@ -10078,8 +10214,9 @@
                 }),
                 document.createTextNode("  " + item.kind + " · " + note),
               );
-              out.append(row);
+              (item.kind === "孤立格子" ? fold : out).append(row);
             }
+            if (notices.length) out.append(fold);
             return;
           }
           const data = await api("history", { project: id, action: "list" });

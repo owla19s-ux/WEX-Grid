@@ -1,12 +1,9 @@
 package main
 
 import (
-	"bytes"
 	"crypto/rand"
-	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -50,15 +47,7 @@ func inboxProject(id string) {
 
 // Called under the project lock, including promotion, so two clients cannot consume the same revision.
 func inbox(op string, a M, actor string) M {
-	dir := filepath.Join(paths.Projects, ".wex-grid")
-	file := filepath.Join(dir, "inbox.json")
-	rows := []M{}
-	b, e := os.ReadFile(file)
-	if !os.IsNotExist(e) {
-		d := json.NewDecoder(bytes.NewReader(b))
-		d.UseNumber()
-		check(e == nil && json.Valid(b) && d.Decode(&rows) == nil && rows != nil, "无法读取暂存区，已停止写入")
-	}
+	rows, b := readIdeas()
 	project := str(a["project"])
 	_, filtered := a["project"]
 	check(!filtered || isText(a["project"]), "工程编号无效")
@@ -113,15 +102,14 @@ func inbox(op string, a M, actor string) M {
 		result["revision"] = rev(row)
 	case "delete_inbox", "promote_inbox":
 		if op == "promote_inbox" {
+			snapshotIdeas(b)
 			result = promoteIdea(row, a, actor)
 		}
 		rows = slices.Delete(rows, i, i+1)
 	default:
 		panic("未知暂存操作")
 	}
-	data, err := json.MarshalIndent(rows, "", "  ")
-	check(err == nil && os.MkdirAll(dir, 0700) == nil, "无法保存暂存区")
-	putFile(file, data)
+	saveIdeas(b, rows)
 	return result
 }
 func promoteIdea(row, a M, actor string) M {

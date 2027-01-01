@@ -83,6 +83,8 @@ func (a *localAI) reply(req nativeRequest) (res M) {
 		res["result"] = setMode(q)
 	case "inspect_draft":
 		res["result"] = inspectProject(obj(q["data"]))
+	case "inbox_history":
+		res["result"] = ideaHistory(q)
 	case "history":
 		res["result"] = history(q)
 	case "set_block_lock":
