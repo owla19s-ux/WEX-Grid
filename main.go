@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -199,7 +200,7 @@ func save(id string, p M) M {
 func mcp(q M) any {
 	switch q["method"] {
 	case "initialize":
-		return M{"protocolVersion": "2025-03-26", "capabilities": M{"tools": M{}}, "serverInfo": M{"name": "WEX-Grid", "version": "0.3.1"}}
+		return M{"protocolVersion": "2025-03-26", "capabilities": M{"tools": M{}}, "serverInfo": M{"name": "WEX-Grid", "version": version}}
 	case "ping":
 		return M{}
 	case "tools/list":
@@ -340,15 +341,28 @@ func main() {
 			os.Exit(1)
 		}
 	}()
-	ln, err := net.Listen("tcp", "127.0.0.1:8765")
+	stop := len(os.Args) > 1 && os.Args[1] == "--stop"
+	ln, err := net.Listen("tcp4", "127.0.0.1:8765")
 	if err != nil {
-		startupError("无法监听 8765 端口。" + portOwner() + "\n" + err.Error())
-		os.Exit(1)
+		if !controlExisting(stop) {
+			return
+		}
+		ln, err = net.Listen("tcp4", "127.0.0.1:8765")
+		if err != nil {
+			panic(err)
+		}
+	} else if stop {
+		ln.Close()
+		dialog("本机未检测到正在监听的 WEX-Grid。", 0x40)
+		return
 	}
 	defer ln.Close()
 	initPaths()
 	server := http.Server{Handler: http.HandlerFunc(serve), ReadHeaderTimeout: 5 * time.Second}
 	fmt.Println("http://127.0.0.1:8765")
+	watchStop(ln)
 	go openWorkbench()
-	panic(server.Serve(ln))
+	if e := server.Serve(ln); !errors.Is(e, net.ErrClosed) {
+		panic(e)
+	}
 }
