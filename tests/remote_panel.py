@@ -10,6 +10,7 @@ with sync_playwright() as pw:
     t.route("http://127.0.0.1:8765/api/*",lambda r:r.fulfill(json=[]))
     t.goto("http://127.0.0.1:8765/")
     t.evaluate("""()=>{
+        Object.defineProperty(navigator,'clipboard',{value:{writeText:async x=>window.copied=x}});
         window.historyRemote=[];
         let grants={};
         api=async(op,a)=>{
@@ -24,7 +25,7 @@ with sync_playwright() as pw:
     t.click('#homeRemote')
     t.fill('#grantName','Muse')
     t.select_option('#grantProject','p123')
-    t.check('#relayClient')
+    assert t.is_checked('#relayClient')
     t.check('#autoTail')
     t.click('#grant')
     t.wait_for_selector('#secret')
@@ -32,6 +33,8 @@ with sync_playwright() as pw:
     assert t.input_value('#secret')=='grant'
     assert t.evaluate("historyRemote.find(x=>x.action==='grant').port")=='auto'
     assert t.locator('#remoteBox').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    t.click('#remoteCopy')
+    assert t.evaluate("JSON.parse(copied).mcpServers['wex-grid']")=={'url':'http://100.64.1.1:21001/mcp','headers':{'Authorization':'Bearer grant'}}
     t.click('#grants button:text("换密钥")')
     assert t.input_value('#secret')=='rotate'
     t.click('#grants button:text("撤销")')
@@ -39,7 +42,7 @@ with sync_playwright() as pw:
     t.fill('#grantName','muse')
     assert t.is_checked('#relayClient')
     t.fill('#grantName','different')
-    assert not t.is_checked('#relayClient')
+    assert t.is_checked('#relayClient')
     t.select_option('#authScope','device')
     assert t.is_visible('#peer') and not t.is_visible('#grantName')
     t.reload()

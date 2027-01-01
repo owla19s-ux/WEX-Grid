@@ -91,7 +91,12 @@ func (a *localAI) reply(req nativeRequest) (res M) {
 		res["result"] = remote.control(q)
 	case "activity":
 		res["result"] = recentCalls()
+	case "probe_ai":
+		res["result"] = a.probe(q)
 	case "ai":
+		if a.Enabled && a.server == nil && q["action"] == nil {
+			a.start()
+		}
 		if q["action"] == "apply" {
 			port, e := strconv.Atoi(fmt.Sprint(q["port"]))
 			enabled := q["enabled"] == true
@@ -143,8 +148,9 @@ func desktopSession(in io.Reader, out io.Writer) {
 		}
 	}
 	a.start()
+	defer remote.startRecovery("wex-remote.json")()
 	defer func() {
-		remote.control(M{"action": "stop"})
+
 		a.stop()
 		lock.Lock()
 		lock.Unlock()

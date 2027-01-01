@@ -3,11 +3,11 @@ package main
 import (
 	"context"
 	"crypto/rand"
-	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
@@ -36,14 +36,18 @@ type grant struct {
 	Project string `json:"project,omitempty"`
 	Write   bool   `json:"write"`
 	token   string
+	digest  string
+	Last    string `json:"last,omitempty"`
 	Proxy   string `json:"proxy,omitempty"`
 	Relay   bool   `json:"relay,omitempty"`
 }
 type remoteAccess struct {
-	mu     sync.RWMutex
-	server *http.Server
-	grants map[string]grant
-	events []string
+	mu                sync.RWMutex
+	server            *http.Server
+	grants            map[string]grant
+	events            []string
+	path, port, issue string
+	gen               uint64
 }
 
 var remote remoteAccess
@@ -103,6 +107,18 @@ func (m *remoteAccess) manage(a M, lookup func() (network, error)) M {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	action := str(a["action"])
+	old, server, port, issue := maps.Clone(m.grants), m.server, m.port, m.issue
+	defer func() {
+		if r := recover(); r != nil {
+			if server != m.server {
+				m.detach()
+			}
+			m.grants = old
+			m.port = port
+			m.issue = issue
+			panic(r)
+		}
+	}()
 	var n network
 	var err error
 	if action == "scan" || action == "grant" {
@@ -148,6 +164,9 @@ func (m *remoteAccess) manage(a M, lookup func() (network, error)) M {
 		}
 		check(allowed, "设备不在当前 Tailscale 列表中")
 		port := "8766"
+		if m.server == nil && len(m.grants) > 0 {
+			check(false, "已有授权等待恢复，请等待重连或撤销后重试")
+		}
 		if m.server != nil {
 			_, port, _ = net.SplitHostPort(m.server.Addr)
 		} else if v, ok := a["port"]; ok {
@@ -178,23 +197,18 @@ func (m *remoteAccess) manage(a M, lookup func() (network, error)) M {
 				panic(fmt.Sprintf("%s（%v）", hint, e))
 			}
 			addr = ln.Addr().String()
-			srv := &http.Server{Addr: addr, Handler: m, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 45 * time.Second, IdleTimeout: 60 * time.Second}
-			m.server = srv
-			m.grants = map[string]grant{}
-			go func() {
-				srv.Serve(ln)
-				m.mu.Lock()
-				defer m.mu.Unlock()
-				if m.server == srv {
-					m.server = nil
-					m.grants = nil
-				}
-			}()
+			m.attach(ln)
+			if m.grants == nil {
+				m.grants = map[string]grant{}
+			}
 		}
-		check(m.server.Addr == addr, "本机地址已变化，请先关闭远程访问再授权")
-		g := grant{Project: scope, Write: a["write"] == true, token: base64.RawURLEncoding.EncodeToString(raw[:]), Proxy: proxy, Relay: a["scope"] == "key" && a["relay"] == true && proxy == ""}
-		m.grants[ip] = g
+		check(m.server.Addr == addr, "本机地址已变化，等待自动恢复后再添加授权")
+		g := grant{Project: scope, Write: a["write"] == true, token: base64.RawURLEncoding.EncodeToString(raw[:]), Proxy: proxy, Relay: a["scope"] == "key" && a["relay"] != false && proxy == ""}
+		g.digest = digest(g.token)
 		result["token"] = g.token
+		g.token = ""
+		g.Last = ""
+		m.grants[ip] = g
 	case "rotate":
 		g, ok := m.grants[ip]
 		check(ok, "授权不存在")
@@ -202,8 +216,11 @@ func (m *remoteAccess) manage(a M, lookup func() (network, error)) M {
 		_, err = rand.Read(raw[:])
 		check(err == nil, "密钥生成失败")
 		g.token = base64.RawURLEncoding.EncodeToString(raw[:])
-		m.grants[ip] = g
+		g.digest = digest(g.token)
 		result["token"] = g.token
+		g.token = ""
+		g.Last = ""
+		m.grants[ip] = g
 	case "revoke":
 		delete(m.grants, ip)
 	case "stop":
@@ -212,6 +229,14 @@ func (m *remoteAccess) manage(a M, lookup func() (network, error)) M {
 	default:
 		panic("未知管理操作")
 	}
+	if action != "status" && action != "scan" {
+		m.persist()
+		m.gen++
+		if len(m.grants) == 0 {
+			m.issue = ""
+		}
+	}
+	result["issue"] = m.issue
 	if len(m.grants) == 0 && m.server != nil {
 		srv := m.server
 		m.server = nil
@@ -269,7 +294,7 @@ func (m *remoteAccess) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		eligible = true
-		if token != "" && subtle.ConstantTimeCompare([]byte(token), []byte(g.token)) == 1 {
+		if g.accepts(token) {
 			matched = true
 			selected = g
 			identity = id
@@ -320,6 +345,12 @@ func (m *remoteAccess) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if relay && !hostOK {
 		mode += " · AI 中转"
 	}
+	m.mu.Lock()
+	if g, ok := m.grants[identity]; ok && g.accepts(token) && r.Header.Get("X-Grid-Probe") != "1" {
+		g.Last = time.Now().Format(time.RFC3339)
+		m.grants[identity] = g
+	}
+	m.mu.Unlock()
 	m.note(ip, "认证通过 · "+identity+" · "+mode)
 	dispatchScoped(w, r, true, !selected.Write, "远程 · "+identity, selected.Project)
 }

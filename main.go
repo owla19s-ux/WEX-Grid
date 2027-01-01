@@ -405,6 +405,7 @@ func main() {
 	}
 	defer ln.Close()
 	initPaths()
+	defer remote.startRecovery("wex-remote.json")()
 	server := http.Server{Handler: http.HandlerFunc(serve), ReadHeaderTimeout: 5 * time.Second}
 	fmt.Println("http://127.0.0.1:8765")
 	watchStop(ln)

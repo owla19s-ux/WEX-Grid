@@ -33,6 +33,9 @@ with tempfile.TemporaryDirectory() as temp, socket.socket() as busy, sync_playwr
         t.wait_for_function("document.querySelector('#health').textContent.includes('端口不可用')",timeout=5000)
         t.click('#homeAI')
         t.click('#aiAuto')
+        t.wait_for_function("!document.querySelector('#localTest').disabled")
+        t.click('#localTest')
+        t.wait_for_function("document.querySelector('#localResult').textContent.includes('自检通过')",timeout=5000)
         t.wait_for_function("document.querySelector('#aiPort').value!=='8765' && document.querySelector('#health').textContent.includes('可用')",timeout=5000)
         assert t.evaluate("""async()=>{
           const first=await api('ai');

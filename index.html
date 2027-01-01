@@ -1394,7 +1394,7 @@
             $('aiInfo').showModal();
           "
         >
-          AI 连接</button
+          AI 接入管理</button
         ><button id="homeRemote" onclick="$('remoteButton').click()">
           远程访问</button
         ><button id="homeDirs" onclick="$('folderButton').click()">
@@ -1476,8 +1476,7 @@
   </dialog>
   <dialog id="aiInfo">
     <section>
-      <b>AI 连接与访问记录</b
-      ><button onclick="$('aiInfo').close()">关闭</button>
+      <b>AI 接入管理</b><button onclick="$('aiInfo').close()">关闭</button>
     </section>
     <div id="aiSettings" hidden>
       本机端口
@@ -1496,7 +1495,23 @@
       <p>本机 MCP　http://127.0.0.1:8765/mcp</p>
       <p>HTTP　http://127.0.0.1:8765/api/工具名</p>
     </div>
-    <button onclick="$('remoteButton').click()">Tailscale 设备与权限</button>
+    <section>
+      <button id="codexCopy">复制 Codex 配置</button
+      ><button id="localCopy">复制本机 MCP 配置</button
+      ><button id="localTest">测试本机连接</button>
+    </section>
+    <p id="localResult" role="status"></p>
+    <hr />
+    <section>
+      <strong>远程 AI · Tailscale</strong
+      ><button class="primary" onclick="$('remoteButton').click()">
+        添加 AI / 管理授权
+      </button>
+    </section>
+    <p
+      id="remoteSummary"
+      style="white-space: pre-wrap; overflow-wrap: anywhere"
+    ></p>
     <p>
       最近 10
       次成功的外部工具调用，重启后清空。来源为设备地址和协议，无法据此判断某个
@@ -1614,16 +1629,26 @@
         <label><input type="checkbox" id="autoTail" /> 自动选择空闲端口</label>
       </p>
       <small
-        >授权后请使用上方实际服务地址。更换端口前请先关闭全部远程访问。</small
+        >网络恢复后会自动重试。如果本机 Tailscale IP 变化，请同步更新 AI
+        使用的地址。更换端口前请先撤销全部授权并关闭远程访问。</small
       >
       <section>
         <button onclick="remoteAction('scan')">刷新设备</button
-        ><button id="stopRemote" class="danger" onclick="remoteAction('stop')">
-          关闭全部远程访问
+        ><button
+          id="stopRemote"
+          class="danger"
+          onclick="
+            if (confirm('撤销所有密钥并停止远程访问？重启后也不会恢复。'))
+              remoteAction('stop');
+          "
+        >
+          撤销全部授权并关闭远程访问
         </button>
       </section>
       <hr />
-      <p>可限定单个工程，默认只读。关闭面板不影响连接，退出后台后密钥失效。</p>
+      <p>
+        可限定单个工程，默认只读。关闭面板不影响连接，重启后自动恢复授权，撤销或更换密钥后原密钥失效。
+      </p>
       <p>
         <label
           >工程范围
@@ -1683,6 +1708,11 @@
           onclick="this.select()"
           autocomplete="off"
         />
+        <section>
+          <button id="remoteCopy">复制远程 MCP 配置（含密钥）</button
+          ><button id="remoteTest">本机测试远程密钥</button>
+        </section>
+        <p id="probeResult" role="status"></p>
         <p>
           打开上方实际服务地址。用户名为 grid，密码为上方密钥。AI 接口使用
           Bearer 密钥，MCP 地址在服务地址后加 /mcp。
@@ -8152,9 +8182,9 @@
       const name = $("grantName").value.trim();
       try {
         $("relayClient").checked =
-          !!name && localStorage.getItem(relayPref(name)) === "on";
+          localStorage.getItem(relayPref(name)) !== "off";
       } catch {
-        $("relayClient").checked = false;
+        $("relayClient").checked = true;
       }
     }
     $("grantName").addEventListener("input", restoreRelay);
@@ -8183,6 +8213,7 @@
       const output = $("remoteInfo");
       output.textContent = "";
       $("secretBox").hidden = true;
+      $("probeResult").textContent = "";
       $("secret").value = "";
       const form = $("remotePanel");
       form.disabled = true;
@@ -8203,7 +8234,7 @@
           try {
             if (request.relay && !request.proxy)
               localStorage.setItem(relayPref(request.name), "on");
-            else localStorage.removeItem(relayPref(request.name));
+            else localStorage.setItem(relayPref(request.name), "off");
           } catch {
             output.textContent = "无法记住中转偏好，下次授权请重新确认。";
           }
@@ -8219,14 +8250,14 @@
             output.textContent =
               "未发现其他设备。请检查 Tailscale 设备列表和访问策略。";
         }
-        $("remoteURL").textContent = state.url || "已关闭";
+        $("remoteURL").textContent = state.url || state.issue || "已关闭";
         $("autoTail").disabled = !!state.url;
         $("tailPort").disabled = !!state.url || $("autoTail").checked;
         if (state.url) $("tailPort").value = new URL(state.url).port;
         $("remoteButton").textContent = state.url
           ? "远程 · 已开启"
           : "远程访问";
-        $("stopRemote").disabled = !state.url;
+        $("stopRemote").disabled = !Object.keys(state.grants).length;
         $("grants").replaceChildren();
         for (const [addr, g] of Object.entries(state.grants)) {
           const row = document.createElement("section"),
@@ -8256,9 +8287,15 @@
           $("grants").append(row);
         }
         if (state.token && remoteBox.open) {
+          $("remoteTest").hidden =
+            !desktop ||
+            !(action === "rotate"
+              ? ip.startsWith("key:")
+              : request.scope === "key");
+          $("probeResult").textContent = "";
           $("grantName").value = "";
           $("proxyOrigin").value = "";
-          $("relayClient").checked = false;
+          $("relayClient").checked = true;
           $("secret").value = state.token;
           $("secretBox").hidden = false;
           $("mode").value = "read";
@@ -8321,9 +8358,11 @@
         remoteAction("grant", ip, write);
     };
     remoteBox.onclose = () => {
+      refreshAI();
       $("proxyOrigin").value = "";
-      $("relayClient").checked = false;
+      $("relayClient").checked = true;
       $("mode").value = "read";
+      $("probeResult").textContent = "";
       $("secret").value = "";
       $("secretBox").hidden = true;
     };
@@ -8379,6 +8418,55 @@
           }
         };
     }
+    let localEndpoint = "";
+    async function connectionAction(remote, test, codex = false) {
+      const result = $(remote ? "probeResult" : "localResult"),
+        token = remote ? $("secret").value : "",
+        url = remote ? $("remoteURL").textContent : localEndpoint;
+      try {
+        if (!url.startsWith("http://") || (remote && !token))
+          throw Error("请先启用服务并确认地址");
+        if (test) {
+          result.textContent = "正在测试…";
+          const r = await api("probe_ai", { remote, token });
+          result.textContent =
+            "本机自检通过 · MCP 可用工具 " +
+            r.tools +
+            " 个" +
+            (remote ? "。外部网络仍需由 AI 发起调用确认。" : "");
+        } else {
+          const entry = { url: url + "/mcp" };
+          if (remote) entry.headers = { Authorization: "Bearer " + token };
+          const config = codex
+            ? '[mcp_servers.wex-grid]\nurl = "' + entry.url + '"'
+            : JSON.stringify({ mcpServers: { "wex-grid": entry } }, null, 2);
+          try {
+            await navigator.clipboard.writeText(config);
+          } catch {
+            const box = document.createElement("textarea");
+            result.replaceChildren(box);
+            box.value = config;
+            box.select();
+            if (!document.execCommand("copy")) {
+              box.before("请手动复制");
+              return;
+            }
+          }
+          result.textContent =
+            (codex ? "已复制 Codex TOML 配置" : "已复制通用 MCP JSON 配置") +
+            (remote ? "，包含密钥，请仅交给对应 AI。" : "。");
+        }
+      } catch (e) {
+        result.textContent = e.message;
+      }
+    }
+    $("codexCopy").onclick = () => connectionAction(false, false, true);
+    for (const side of ["local", "remote"]) {
+      $(side + "Test").hidden = !desktop;
+      for (const op of ["Copy", "Test"])
+        $(side + op).onclick = () =>
+          connectionAction(side === "remote", op === "Test");
+    }
     async function refreshAI() {
       if (!localUI) return;
       try {
@@ -8398,6 +8486,30 @@
               "/api/工具名"
             : "本机 AI 接口未运行，工程编辑可正常使用";
         }
+        if (remoteBox.open && !$("remotePanel").disabled) {
+          $("remoteURL").textContent = state.url || state.issue || "已关闭";
+          showEvents(state);
+        }
+        localEndpoint = ai.active
+          ? "http://127.0.0.1:" + (ai.port || 8765)
+          : "";
+        $("codexCopy").disabled =
+          $("localTest").disabled =
+          $("localCopy").disabled =
+            !ai.active;
+        $("remoteSummary").textContent = [
+          state.url || state.issue || "未开启",
+          ...Object.entries(state.grants || {}).map(([id, g]) =>
+            [
+              id.replace(/^key:/, ""),
+              g.write ? "读写" : "只读",
+              g.project || "全部工程",
+              g.last
+                ? "最近认证 " + new Date(g.last).toLocaleString()
+                : "本次启动后未访问",
+            ].join(" · "),
+          ),
+        ].join("\n");
         $("health").textContent =
           (ai.active
             ? "● 本机服务可用 · "
@@ -8406,7 +8518,7 @@
               : "○ 本机 AI 已关闭 · ") +
           (calls.length ? "最近调用 " + calls[0].tool : "暂无外部工具调用") +
           " · " +
-          (state.url ? "远程已开启" : "远程关闭");
+          (state.url ? "远程已开启" : state.issue || "远程关闭");
         $("historyList").textContent =
           calls
             .map(
@@ -8432,7 +8544,7 @@
     if (localUI) {
       refreshAI();
       setInterval(() => {
-        if (homeOpen() || $("aiInfo").open) refreshAI();
+        if (homeOpen() || $("aiInfo").open || remoteBox.open) refreshAI();
       }, 5000);
     } else
       $("health").textContent = offline
@@ -8570,8 +8682,8 @@
               "本机 API　" +
                 (ai.active ? "127.0.0.1:" + ai.port : ai.issue || "已关闭"),
             );
-            info("远程访问　" + (remote.url || "已关闭"));
-            info("重启或退出将停止接口，远程设备需重新授权。关窗仅收进托盘。");
+            info("远程访问　" + (remote.url || remote.issue || "已关闭"));
+            info("重启期间接口暂停，启动后自动恢复已有授权。关窗仅收进托盘。");
             for (const [name, op] of [
               ["重启工作台", "restart"],
               ["退出并停止后台", "quit"],

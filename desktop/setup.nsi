@@ -61,6 +61,7 @@ Function CheckDirectory
  StrCmp $2 ".." next
  StrCmp $2 "wex-folders.json" next
  StrCmp $2 "wex-ai.json" next
+ StrCmp $2 "wex-remote.json" next
  StrCmp $2 "wex-modes.json" next
  FindClose $1
  MessageBox MB_OK "请选择空文件夹，避免覆盖其他文件。"
