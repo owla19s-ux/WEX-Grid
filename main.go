@@ -113,10 +113,14 @@ func read(id string) M {
 	p["revision"] = fmt.Sprintf("%x", sha256.Sum256(b))
 	return p
 }
-func run(op string, a M) any {
+func run(op string, a M) any { return runAs(op, a, "本机 API") }
+func runAs(op string, a M, actor string) any {
 	lock.Lock()
 	defer lock.Unlock()
 	id := str(a["project"])
+	if op == "health_check" {
+		return projectHealth(id)
+	}
 	if op == "list_fields" || op == "get_field_definition" {
 		return directory(op, a)
 	}
@@ -165,7 +169,7 @@ func run(op string, a M) any {
 		return withLocks(view.tree(p), p, "")
 	}
 	if op != "save_project" {
-		return byCode(op, a)
+		return byCode(op, a, actor)
 	}
 	p := obj(a["data"])
 	valid(p)
@@ -189,9 +193,9 @@ func run(op string, a M) any {
 		}
 		enforceLocks(old, p)
 	}
-	return save(id, p)
+	return save(id, p, actor)
 }
-func save(id string, p M) M {
+func save(id string, p M, actor string) M {
 	delete(p, "revision")
 	b, e := json.MarshalIndent(p, "", "  ")
 	check(e == nil, "编码失败")
@@ -201,7 +205,15 @@ func save(id string, p M) M {
 	_, e = f.Write(b)
 	closed := f.Close()
 	check(e == nil && closed == nil, "写入失败")
-	check(os.Rename(f.Name(), projectFile(id)) == nil, "保存失败")
+	staged := prepareHistory(id, b, actor)
+	if os.Rename(f.Name(), projectFile(id)) != nil {
+		if staged != "" {
+			os.Remove(staged)
+			os.Remove(staged + ".meta")
+		}
+		panic("保存失败")
+	}
+	pruneHistory(id)
 	delete(projectCache, projectFile(id))
 	select {
 	case savedSignal <- struct{}{}:
@@ -209,7 +221,7 @@ func save(id string, p M) M {
 	}
 	return M{"warnings": warnings(p), "project": id, "revision": fmt.Sprintf("%x", sha256.Sum256(b))}
 }
-func mcp(q M) any {
+func mcp(q M, actor string) any {
 	switch q["method"] {
 	case "initialize":
 		return M{"protocolVersion": "2025-03-26", "capabilities": M{"tools": M{}}, "serverInfo": M{"name": "WEX-Grid", "version": version}}
@@ -238,7 +250,7 @@ func mcp(q M) any {
 	case "tools/call":
 		p := obj(q["params"])
 		a, _ := p["arguments"].(M)
-		b, _ := json.Marshal(run(str(p["name"]), a))
+		b, _ := json.Marshal(runAs(str(p["name"]), a, actor))
 		return M{"content": []M{{"type": "text", "text": string(b)}}}
 	}
 	panic("未知方法")
@@ -252,6 +264,9 @@ func serve(w http.ResponseWriter, r *http.Request) {
 	dispatch(w, r, false, false)
 }
 func dispatch(w http.ResponseWriter, r *http.Request, external, readOnly bool) {
+	dispatchAs(w, r, external, readOnly, "本机 API")
+}
+func dispatchAs(w http.ResponseWriter, r *http.Request, external, readOnly bool, actor string) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Frame-Options", "DENY")
 	if r.URL.Path == "/" {
@@ -294,7 +309,7 @@ func dispatch(w http.ResponseWriter, r *http.Request, external, readOnly bool) {
 		}
 		if readOnly && q["method"] == "tools/list" {
 			tools := []M{}
-			for _, v := range obj(mcp(q))["tools"].([]M) {
+			for _, v := range obj(mcp(q, actor))["tools"].([]M) {
 				if readable(str(v["name"])) {
 					tools = append(tools, v)
 				}
@@ -306,7 +321,7 @@ func dispatch(w http.ResponseWriter, r *http.Request, external, readOnly bool) {
 			w.WriteHeader(202)
 			return
 		}
-		result := mcp(q)
+		result := mcp(q, actor)
 		if q["method"] == "tools/call" {
 			params := obj(q["params"])
 			args, _ := params["arguments"].(M)
@@ -342,7 +357,7 @@ func dispatch(w http.ResponseWriter, r *http.Request, external, readOnly bool) {
 		enc.Encode(M{"error": "此设备只有读取权限"})
 		return
 	}
-	result := run(op, q)
+	result := runAs(op, q, actor)
 	recordCall(r, "HTTP", op, q, external)
 	enc.Encode(result)
 }

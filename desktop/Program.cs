@@ -41,7 +41,7 @@ class GridWindow : Form {
     }
     Process core;
     StreamWriter input;
-    bool closing, restart, ready;
+    bool closing, restart, ready, quitting;
     static readonly string root=AppDomain.CurrentDomain.BaseDirectory;
     [STAThread] static void Main(){
         bool first;
@@ -50,10 +50,15 @@ class GridWindow : Form {
         using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,Key+".Open")){
             if(!first){signal.Set();return;}
             Application.EnableVisualStyles();
+            using(var stop=new EventWaitHandle(false,EventResetMode.AutoReset,Key+".Upgrade"))
             using(var win=new GridWindow()){
                 var handle=win.Handle;
                 var wait=ThreadPool.RegisterWaitForSingleObject(signal,(s,t)=>{if(!win.closing)win.BeginInvoke(new Action(win.Open));},null,-1,false);
+                var upgrade=ThreadPool.RegisterWaitForSingleObject(stop,(s,t)=>{
+                    if(!win.closing)win.BeginInvoke(new Action(()=>{win.Open();win.Quit(false);}));
+                },null,-1,false);
                 Application.Run(win);
+                upgrade.Unregister(null);
                 wait.Unregister(null);
                 again=win.restart;
             }
@@ -70,10 +75,17 @@ class GridWindow : Form {
         if(ready)web.CoreWebView2.ExecuteScriptAsync("if(!document.querySelector('dialog[open]'))document.getElementById('"+id+"').click()");
     }
     async void Quit(bool again){
+        if(quitting||closing)return;
+        quitting=true;
+        try{await ConfirmQuit(again);}finally{quitting=false;}
+    }
+    async Task ConfirmQuit(bool again){
         if(closing)return;
         if(ready){
             try{
-                if(await web.CoreWebView2.ExecuteScriptAsync("hasDrafts() || !!document.querySelector('dialog[open]')")!="false"
+                var state=await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('projectBar').inert ? 2 : (hasDrafts() || !!document.querySelector('dialog[open]') ? 1 : 0)");
+                if(state=="2"){MessageBox.Show("正在读写工程，请稍后再退出。");return;}
+                if(state!="0"
                     &&MessageBox.Show("可能有未保存的内容，仍要退出工作台和后台服务？","WEX-Grid",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
             }catch{if(MessageBox.Show("无法确认保存状态，仍退出？","WEX-Grid",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;}
         }
@@ -107,7 +119,16 @@ class GridWindow : Form {
         };
         FormClosed+=(s,e)=>{
             closing=true;deadline.Dispose();tray.Dispose();
-            if(input!=null){try{input.Close();core.WaitForExit(6000);}catch{}}
+            if(input!=null){
+                try{
+                    input.Close();
+                    if(!core.WaitForExit(6000)){
+                        restart=false;
+                        MessageBox.Show("后台尚未退出，已取消重启。程序将等待当前写入结束，请勿强制关闭。");
+                        core.WaitForExit();
+                    }
+                }catch(Exception ex){restart=false;MessageBox.Show("后台退出确认失败："+ex.Message);}
+            }
         };
         Shown+=Start;
     }
@@ -152,6 +173,9 @@ class GridWindow : Form {
                 if(closing||e.Source!=PageUrl)return;
                 try{
                     var message=e.TryGetWebMessageAsString();
+                    if(message=="grid:quit"||message=="grid:restart"){
+                        BeginInvoke(new Action(()=>Quit(message=="grid:restart")));return;
+                    }
                     if(message=="grid:connected"){replied=true;CheckReady();return;}
                     input.WriteLine(message);
                 }

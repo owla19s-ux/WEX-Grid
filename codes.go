@@ -52,7 +52,7 @@ func brief(t M) M {
 	}
 	return out
 }
-func byCode(op string, a M) any {
+func byCode(op string, a M, actor string) any {
 	id, code := str(a["project"]), str(a["code"])
 	p := read(id)
 	idx := map[string]M{}
@@ -78,7 +78,7 @@ func byCode(op string, a M) any {
 		if p["blockLocks"] != nil {
 			enforceLocks(read(id), p)
 		}
-		save(id, p)
+		save(id, p, actor)
 		return M{"revision": rev(rules(p))}
 	}
 	check(t != nil, "编码不存在")
@@ -101,7 +101,7 @@ func byCode(op string, a M) any {
 		if p["blockLocks"] != nil {
 			enforceLocks(read(id), p)
 		}
-		save(id, p)
+		save(id, p, actor)
 		fallthrough
 	case "get_by_code":
 		out := M{"data": v.pick(t, ownerOf(code)), "revision": rev(t)}
@@ -208,6 +208,7 @@ func byCode(op string, a M) any {
 }
 
 var codeTools = []struct{ name, desc, fields string }{
+	{"health_check", "检查已保存工程的依赖、循环、孤立文件、路径和施工准备", ""},
 	{"get_design", "按编码读取完整设计、上级说明、适用约束、直接依赖和反向引用，板块含直属子项。只读设计，非施工指令", "code"},
 	{"get_by_code", "按编码读取单项和版本", "code"},
 	{"update_by_code", "用 get_by_code 的 revision 局部替换字段，未提交字段保持不变", "code revision changes"},

@@ -14,10 +14,26 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
 !macro guard
+ retry:
  System::Call 'kernel32::OpenMutexW(i 0x100000,i 0,w "Local\WEXGrid.Desktop") p.r0'
  StrCmp $0 0 done
  System::Call 'kernel32::CloseHandle(p r0)'
- MessageBox MB_OK "请先右键托盘中的 WEX-Grid，选择退出并停止后台。"
+ MessageBox MB_OKCANCEL|MB_DEFBUTTON2 "检测到 WEX-Grid 正在运行。保存工程后点确定，请求工作台正常退出。" /SD IDCANCEL IDCANCEL cancel
+ System::Call 'kernel32::OpenEventW(i 2,i 0,w "Local\WEXGrid.Desktop.Upgrade") p.r1'
+ StrCmp $1 0 manual
+ System::Call 'kernel32::SetEvent(p r1)'
+ System::Call 'kernel32::CloseHandle(p r1)'
+ StrCpy $2 0
+ again:
+ Sleep 250
+ System::Call 'kernel32::OpenMutexW(i 0x100000,i 0,w "Local\WEXGrid.Desktop") p.r0'
+ StrCmp $0 0 done
+ System::Call 'kernel32::CloseHandle(p r0)'
+ IntOp $2 $2 + 1
+ IntCmp $2 60 manual again manual
+ manual:
+ MessageBox MB_RETRYCANCEL "工作台仍在运行。请从托盘退出并停止后台，再点重试。" /SD IDCANCEL IDRETRY retry
+ cancel:
  Abort
  done:
 !macroend

@@ -1318,13 +1318,63 @@
         outline-color: transparent;
       }
     }
+    #maintenance {
+      width: min(740px, 94vw);
+      max-height: 86vh;
+      overflow: auto;
+    }
+    #maintenance summary {
+      cursor: pointer;
+      padding: 10px 0;
+    }
+    #maintenance details {
+      border-bottom: 1px solid #dbe6e5;
+    }
+    #maintResult pre {
+      white-space: pre-wrap;
+      max-height: 280px;
+      overflow: auto;
+      background: #f4f8fa;
+      padding: 12px;
+    }
+    #maintError {
+      color: #a34824;
+    }
+    #maintResult {
+      overflow-wrap: anywhere;
+    }
+    #maintProject {
+      max-width: 100%;
+      margin-bottom: 12px;
+    }
+    #projectBar button#maintOpen {
+      color: #00685e;
+      font-weight: 600;
+    }
   </style>
   <nav id="projectBar" aria-label="已打开工程">
     <button id="tabHome">▦ 首页</button>
     <div id="openProjects"></div>
     <button id="tabNew" title="新建工程">＋</button
     ><button style="margin-left: auto" id="tabRefresh">↻ 刷新</button>
+    <button hidden id="maintOpen">工程维护</button>
   </nav>
+  <dialog id="maintenance">
+    <section>
+      <strong>工程维护</strong
+      ><button onclick="$('maintenance').close()">关闭</button>
+    </section>
+    <section>
+      <div>
+        <button data-page="health">健康检查</button
+        ><button data-page="history">版本与改动</button
+        ><button data-page="services">服务管理</button>
+      </div>
+    </section>
+    <select id="maintProject" aria-label="选择工程"></select>
+    <div id="maintError" role="status"></div>
+    <div id="maintResult"></div>
+  </dialog>
   <button hidden id="liveNotice"></button>
   <div id="home">
     <nav>
@@ -5263,10 +5313,10 @@
       $("folderBox").showModal();
       directoryAction("status");
     };
-    async function writeExport(files, group) {
+    async function writeExport(files, group, projectName = basename()) {
       try {
         const r = await api("write_export", {
-          group: basename(),
+          group: projectName,
           scenario: group,
           files,
         });
@@ -8392,6 +8442,250 @@
       main.classList.add("leftOff");
       requestAnimationFrame(fit);
     }
+    if (desktop) {
+      const dlg = $("maintenance"),
+        out = $("maintResult"),
+        picker = $("maintProject");
+      let page = "health",
+        seq = 0;
+      const button = (text, fn) => {
+        const b = document.createElement("button");
+        b.textContent = text;
+        b.onclick = fn;
+        return b;
+      };
+      const info = (text) => {
+        const line = document.createElement("p");
+        line.textContent = text;
+        out.append(line);
+        return line;
+      };
+      function failed(e) {
+        $("maintError").textContent = e.message;
+      }
+      async function maintain(next) {
+        const ticket = ++seq;
+        page = next;
+        $("maintError").textContent = "";
+        out.replaceChildren();
+        for (const b of dlg.querySelectorAll("[data-page]"))
+          b.classList.toggle("primary", b.dataset.page === page);
+        picker.hidden = page === "services";
+        const id = picker.value;
+        try {
+          if (page === "services") {
+            const ai = await api("ai"),
+              remote = await api("remote", { action: "status" });
+            if (ticket !== seq) return;
+            info("WEX-Grid 0.7.0 · 工作台已连接后台");
+            info(
+              "本机 API　" +
+                (ai.active ? "127.0.0.1:" + ai.port : ai.issue || "已关闭"),
+            );
+            info("远程访问　" + (remote.url || "已关闭"));
+            info("重启或退出将停止接口，远程设备需重新授权。关窗仅收进托盘。");
+            for (const [name, op] of [
+              ["重启工作台", "restart"],
+              ["退出并停止后台", "quit"],
+            ]) {
+              out.append(
+                button(name, () => {
+                  if (confirm("确定" + name + "？")) {
+                    dlg.close();
+                    window.chrome.webview.postMessage("grid:" + op);
+                  }
+                }),
+              );
+            }
+            return;
+          }
+          if (page === "health") {
+            const draft = p && id === (key || "");
+            if (!draft && !id) {
+              info("请先打开工程");
+              return;
+            }
+            const report = draft
+              ? await api("inspect_draft", { data: p })
+              : await api("health_check", { project: id });
+            if (ticket !== seq) return;
+            info(
+              (draft && dirty ? "当前草稿" : "工程检查") +
+                " · " +
+                report.blocks +
+                " 个板块 · " +
+                report.cells +
+                " 个文件 · " +
+                report.issues.length +
+                " 项提示",
+            );
+            out.append(
+              button("导出检查报告", () =>
+                writeExport(
+                  { "health.json": { project: id, ...report } },
+                  "健康检查",
+                  id || basename(),
+                ),
+              ),
+            );
+            const labels = {
+              file: "文件路径",
+              requirements: "功能描述",
+              dependencies: "依赖文件",
+              acceptance: "验收标准",
+              id: "编码",
+            };
+            for (const item of report.issues) {
+              const row = document.createElement("div");
+              const note =
+                item.kind === "施工准备"
+                  ? item.detail
+                      .split("、")
+                      .map((k) => labels[k] || k)
+                      .join("、")
+                  : item.detail;
+              row.append(
+                button(item.code || "工程", async () => {
+                  dlg.close();
+                  if (draft) workspace();
+                  else await openProject(id);
+                  if ((key || "") === id && p && find(item.code))
+                    navigate(item.code);
+                }),
+                document.createTextNode("  " + item.kind + " · " + note),
+              );
+              out.append(row);
+            }
+            return;
+          }
+          const data = await api("history", { project: id, action: "list" });
+          if (ticket !== seq) return;
+          info("备份目录　" + data.root);
+          const limit = document.createElement("input");
+          limit.type = "number";
+          limit.min = 2;
+          limit.max = 500;
+          limit.value = data.keep;
+          limit.style.width = "78px";
+          out.append(
+            "每个工程保留 ",
+            limit,
+            " 份 ",
+            button("应用", async () => {
+              try {
+                await api("history", {
+                  action: "retention",
+                  keep: limit.value,
+                });
+                $("maintError").textContent =
+                  "已保存，下次写入时按新上限清理。";
+              } catch (e) {
+                failed(e);
+              }
+            }),
+          );
+          if (!data.items?.length) {
+            info("暂无快照。首次保存后自动创建。");
+            return;
+          }
+          for (const item of data.items) {
+            const d = document.createElement("details"),
+              s = document.createElement("summary");
+            s.textContent =
+              (item.at || item.version.slice(0, 19)) +
+              " · " +
+              (item.actor || "备份") +
+              " · " +
+              (item.changes?.length || 0) +
+              " 项";
+            const lines = document.createElement("pre");
+            lines.textContent = item.changes?.join("\n") || "原有版本";
+            d.append(s, lines);
+            for (const [label, action] of [
+              ["查看 JSON", "preview"],
+              ["恢复为副本", "copy"],
+              ["恢复当前工程", "restore"],
+            ]) {
+              const b = button(label, async () => {
+                if (
+                  action !== "preview" &&
+                  !confirm(
+                    label +
+                      "？" +
+                      (action === "restore"
+                        ? "覆盖前会备份当前工程。"
+                        : "原工程保持不变。"),
+                  )
+                )
+                  return;
+                b.disabled = true;
+                try {
+                  const res = await api("history", {
+                    project: id,
+                    version: item.version,
+                    action,
+                    revision: p?.revision,
+                  });
+                  if (action === "preview") {
+                    lines.textContent = json(res.data);
+                    return;
+                  }
+                  dlg.close();
+                  if (action === "copy") await openProject(res.project);
+                  else {
+                    await load(id, true);
+                    workspace();
+                  }
+                } catch (e) {
+                  failed(e);
+                } finally {
+                  b.disabled = false;
+                }
+              });
+              if (
+                action === "restore" &&
+                (id !== key || dirty || conflict || !key)
+              ) {
+                b.disabled = true;
+                b.title = "需先打开并保存此工程，或恢复为副本";
+              }
+              d.append(b);
+            }
+            out.append(d);
+          }
+        } catch (e) {
+          failed(e);
+        }
+      }
+      $("maintOpen").hidden = false;
+      $("maintOpen").onclick = async () => {
+        if (!checkDraft() || drag) return;
+        dlg.showModal();
+        out.replaceChildren();
+        $("maintError").textContent = "";
+        picker.replaceChildren();
+        try {
+          const list = await api("project_index");
+          const names = new Map(
+            list.map((r) => [r.project, r.name || r.project]),
+          );
+          if (p && !key) picker.add(new Option(p.name + " · 草稿", ""));
+          for (const [id, name] of names)
+            picker.add(new Option(name + " · " + id, id));
+          if (key) picker.value = key;
+          const saved = await api("history", { action: "list" });
+          for (const id of saved.projects)
+            if (!names.has(id)) picker.add(new Option(id + " · 仅备份", id));
+        } catch (e) {
+          failed(e);
+        }
+        if (dlg.open) maintain(picker.options.length ? page : "services");
+      };
+      picker.onchange = () => maintain(page);
+      for (const b of dlg.querySelectorAll("[data-page]"))
+        b.onclick = () => maintain(b.dataset.page);
+    }
+
     $("tabRefresh").hidden = offline;
     if (!offline) {
       setInterval(syncIndex, 2000);

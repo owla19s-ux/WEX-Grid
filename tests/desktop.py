@@ -117,6 +117,19 @@ with tempfile.TemporaryDirectory() as temp, socket.socket() as busy, sync_playwr
         assert post('/api/get_project',{'project':key})['cells'][0]['name']=='conflict'
         t.click('.projectTab.chosen .tabClose')
         assert t.evaluate("key") == first
+        t.click('#maintOpen',timeout=4000)
+        t.wait_for_selector("#maintResult button",timeout=4000)
+        t.click('#maintResult button:text("导出检查报告")',timeout=4000)
+        t.wait_for_function("!document.querySelector('#maintError').textContent")
+        t.click('[data-page=history]',timeout=4000)
+        t.locator('#maintResult summary').first.click(timeout=4000)
+        assert "本机 API" in t.inner_text("#maintResult")
+        t.click('#maintResult button:text("查看 JSON") >> visible=true',timeout=4000)
+        t.wait_for_function("document.querySelector('#maintResult pre').textContent.includes('External change')",timeout=4000)
+        t.click('[data-page=services]',timeout=4000)
+        t.wait_for_selector('#maintResult button:text("重启工作台")',timeout=4000)
+        t.click('#maintenance section button:text("关闭")')
+        assert list((pathlib.Path(temp)/"WEX-Grid-Data"/"Exports").rglob("health.json"))
         stopped=t.evaluate("()=>api('ai',{action:'apply',port:'',enabled:false})")
         assert not stopped['active'] and stopped['port']==port
         assert t.evaluate("async id=>(await api('get_project',{project:id})).blocks.length",key)==15

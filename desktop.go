@@ -79,6 +79,10 @@ func (a *localAI) reply(req nativeRequest) (res M) {
 	switch req.Action {
 	case "folders", "write_export":
 		res["result"] = localFiles(req.Action, q)
+	case "inspect_draft":
+		res["result"] = inspectProject(obj(q["data"]))
+	case "history":
+		res["result"] = history(q)
 	case "set_block_lock":
 		res["result"] = setBlockLock(q)
 	case "remote":
@@ -125,7 +129,7 @@ func (a *localAI) reply(req nativeRequest) (res M) {
 		}
 		res["result"] = M{"port": a.Port, "active": a.server != nil, "issue": a.issue}
 	default:
-		res["result"] = run(req.Action, q)
+		res["result"] = runAs(req.Action, q, "桌面工作台")
 	}
 	return
 }
@@ -137,7 +141,12 @@ func desktopSession(in io.Reader, out io.Writer) {
 		}
 	}
 	a.start()
-	defer a.stop()
+	defer func() {
+		remote.control(M{"action": "stop"})
+		a.stop()
+		lock.Lock()
+		lock.Unlock()
+	}()
 	reader := bufio.NewReader(in)
 	if prefix, _ := reader.Peek(3); string(prefix) == "\xef\xbb\xbf" {
 		reader.Discard(3)

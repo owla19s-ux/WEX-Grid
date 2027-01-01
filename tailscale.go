@@ -311,11 +311,11 @@ func (m *remoteAccess) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		mode += " · AI 中转"
 	}
 	m.note(ip, "认证通过 · "+identity+" · "+mode)
-	dispatch(w, r, true, !selected.Write)
+	dispatchAs(w, r, true, !selected.Write, "远程 · "+identity)
 }
 func readable(op string) bool {
 	switch op {
-	case "project_index", "get_design", "list_fields", "get_field_definition", "list_projects", "get_project", "project_revision", "get_by_code", "get_block", "export_task", "list_constraints":
+	case "health_check", "project_index", "get_design", "list_fields", "get_field_definition", "list_projects", "get_project", "project_revision", "get_by_code", "get_block", "export_task", "list_constraints":
 		return true
 	}
 	return false

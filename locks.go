@@ -56,7 +56,7 @@ func setBlockLock(q M) M {
 		delete(p, "blockLocks")
 	}
 	valid(p)
-	result := save(id, p)
+	result := save(id, p, "桌面锁定设置")
 	result["blockLocks"] = locks
 	return result
 }

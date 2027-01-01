@@ -1,5 +1,7 @@
 # WEX-Grid 0.7.0 · Windows x64 开发版（未打包）
  
+[工程维护、版本恢复和健康检查](docs/maintenance.md)
+
 ## 多工程协作
  
 [板块结构锁和内容锁](docs/block-locks.md) · 在本机桌面选中已保存的板块可设置，AI 可读取状态，不能通过 HTTP 或 MCP 解锁。

@@ -105,7 +105,7 @@ func localFiles(op string, q M) any {
 			group = "工程"
 		}
 		scenario := str(q["scenario"])
-		allowed := scenario == "原始数据" || scenario == "全部字段"
+		allowed := scenario == "健康检查" || scenario == "原始数据" || scenario == "全部字段"
 		for _, s := range catalog.Scenarios {
 			if s == scenario {
 				allowed = true
