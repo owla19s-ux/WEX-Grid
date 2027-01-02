@@ -2277,7 +2277,7 @@
       </details>
       <p id="remoteInfo" role="status"></p>
       <div hidden id="secretBox">
-        <strong>请立即复制，密钥只显示一次</strong>
+        <strong>请妥善保管密钥，仅交给对应客户端</strong>
         <input
           id="secret"
           readonly
@@ -2285,6 +2285,7 @@
           autocomplete="off"
         />
         <section>
+          <button id="copyIssuedKey">复制密钥</button>
           <button id="remoteCopy">复制远程 MCP 配置（含密钥）</button
           ><button id="remoteTest">本机测试远程密钥</button>
         </section>
@@ -8761,6 +8762,34 @@
       }
     };
     let peers = [];
+    async function copyRemoteKey(id) {
+      const status = $("remoteInfo");
+      status.textContent = "";
+      try {
+        const key = id
+          ? await api("copy_remote_key", { id })
+          : $("secret").value;
+        if (!key || !remoteBox.open) return;
+        try {
+          await navigator.clipboard.writeText(key);
+        } catch {
+          const input = document.createElement("textarea");
+          status.append(input);
+          try {
+            input.value = key;
+            input.select();
+            if (!document.execCommand("copy"))
+              throw Error("复制失败，请检查剪贴板权限。");
+          } finally {
+            input.remove();
+          }
+        }
+        status.textContent = "密钥已复制，请仅交给对应客户端。";
+      } catch (e) {
+        status.textContent = e.message;
+      }
+    }
+    $("copyIssuedKey").onclick = () => copyRemoteKey();
     async function remoteAction(action, ip = "", write = false) {
       const output = $("remoteInfo");
       output.textContent = "";
@@ -8835,6 +8864,12 @@
             if (confirm("撤销 " + title + " 的访问权限？"))
               remoteAction("revoke", addr);
           };
+          if (desktop) {
+            const copy = document.createElement("button");
+            copy.textContent = "复制密钥";
+            copy.onclick = () => copyRemoteKey(addr);
+            row.append(copy);
+          }
           row.append(rotate, b);
           $("grants").append(row);
         }

@@ -89,6 +89,8 @@ func (a *localAI) reply(req nativeRequest) (res M) {
 		res["result"] = history(q)
 	case "set_block_lock":
 		res["result"] = setBlockLock(q)
+	case "copy_remote_key":
+		res["result"] = remote.copyKey(str(q["id"]))
 	case "remote":
 		res["result"] = remote.control(q)
 	case "activity":

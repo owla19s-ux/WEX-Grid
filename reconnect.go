@@ -16,6 +16,7 @@ import (
 type storedGrant struct {
 	Grant  grant
 	Digest string
+	Sealed []byte `json:",omitempty"`
 }
 type remoteConfig struct {
 	Port string
@@ -33,7 +34,7 @@ func (g grant) accepts(token string) bool {
 	return subtle.ConstantTimeCompare([]byte(token), []byte(g.token)) == 1
 }
 
-// Caller holds mu. Only verifiers are persisted, never the issued secret.
+// Caller holds mu. Persist the verifier and optional DPAPI ciphertext only.
 func (m *remoteAccess) persist() {
 	if m.path == "" {
 		return
@@ -41,7 +42,7 @@ func (m *remoteAccess) persist() {
 	cfg := remoteConfig{m.port, map[string]storedGrant{}}
 	for id, g := range m.grants {
 		g.Last = ""
-		cfg.Keys[id] = storedGrant{g, g.digest}
+		cfg.Keys[id] = storedGrant{g, g.digest, g.sealed}
 	}
 	b, _ := json.Marshal(cfg)
 	putFile(m.path, b)
@@ -73,6 +74,7 @@ func (m *remoteAccess) load(path string) {
 		}
 		g := v.Grant
 		g.digest = v.Digest
+		g.sealed = v.Sealed
 		grants[k] = g
 	}
 	m.port = cfg.Port
@@ -184,4 +186,16 @@ func (a *localAI) probe(q M) M {
 	var reply struct{ Result struct{ Tools []M } }
 	check(res.StatusCode == 200 && json.NewDecoder(res.Body).Decode(&reply) == nil && len(reply.Result.Tools) > 0, "MCP 检查失败 "+res.Status)
 	return M{"tools": len(reply.Result.Tools)}
+}
+
+// Only called through the local desktop bridge, never HTTP or MCP.
+func (m *remoteAccess) copyKey(id string) string {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	g, ok := m.grants[id]
+	check(ok, "授权已撤销，请刷新列表")
+	check(len(g.sealed) > 0, "没有可复制的密钥副本。原授权仍有效，如需重新生成，请点「换密钥」并更新客户端。")
+	token := string(protectKey(g.sealed, true))
+	check(g.accepts(token), "无法解密，请使用生成密钥时的 Windows 账户。")
+	return token
 }

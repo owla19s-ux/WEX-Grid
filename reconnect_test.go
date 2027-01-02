@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -26,6 +27,9 @@ func TestRecoverBearer(t *testing.T) {
 	m.reconcile(down)
 	m = &remoteAccess{}
 	m.load(file)
+	if runtime.GOOS == "windows" && m.copyKey("key:Muse") != secret {
+		t.Fatal("copy after restart")
+	}
 	defer m.control(M{"action": "stop"})
 	busy, e := net.Listen("tcp4", strings.TrimPrefix(addr, "http://"))
 	if e != nil {
@@ -39,6 +43,8 @@ func TestRecoverBearer(t *testing.T) {
 	m.reconcile(up)
 	try := func(s string, want bool) {
 		req, _ := http.NewRequest("POST", addr+"/mcp", strings.NewReader(`{"id":1,"method":"tools/list"}`))
+		// Each check targets the current listener after a simulated disconnect.
+		req.Close = true
 		req.Host = "relay.example"
 		req.Header.Set("Authorization", "Bearer "+s)
 		req.Header.Set("Content-Type", "application/json")
@@ -67,6 +73,9 @@ func TestRecoverBearer(t *testing.T) {
 	next := str(m.control(M{"action": "rotate", "ip": "key:Muse"})["token"])
 	try(secret, false)
 	try(next, true)
+	if runtime.GOOS == "windows" && m.copyKey("key:Muse") != next {
+		t.Fatal("copy after rotation")
+	}
 	m.control(M{"action": "revoke", "ip": "key:Muse"})
 	restored := &remoteAccess{}
 	restored.load(file)

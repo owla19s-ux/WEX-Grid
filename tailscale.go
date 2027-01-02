@@ -37,6 +37,7 @@ type grant struct {
 	Write   bool   `json:"write"`
 	token   string
 	digest  string
+	sealed  []byte
 	Last    string `json:"last,omitempty"`
 	Proxy   string `json:"proxy,omitempty"`
 	Relay   bool   `json:"relay,omitempty"`
@@ -205,6 +206,7 @@ func (m *remoteAccess) manage(a M, lookup func() (network, error)) M {
 		check(m.server.Addr == addr, "本机地址已变化，等待自动恢复后再添加授权")
 		g := grant{Project: scope, Write: a["write"] == true, token: base64.RawURLEncoding.EncodeToString(raw[:]), Proxy: proxy, Relay: a["scope"] == "key" && a["relay"] != false && proxy == ""}
 		g.digest = digest(g.token)
+		g.sealed = protectKey([]byte(g.token), false)
 		result["token"] = g.token
 		g.token = ""
 		g.Last = ""
@@ -217,6 +219,7 @@ func (m *remoteAccess) manage(a M, lookup func() (network, error)) M {
 		check(err == nil, "密钥生成失败")
 		g.token = base64.RawURLEncoding.EncodeToString(raw[:])
 		g.digest = digest(g.token)
+		g.sealed = protectKey([]byte(g.token), false)
 		result["token"] = g.token
 		g.token = ""
 		g.Last = ""
